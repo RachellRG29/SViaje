@@ -1,0 +1,42 @@
+name: sviaje_app
+description: "SViaje"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_map: ^7.0.2   # mapa OpenStreetMap
+  latlong2: ^0.9.1      # sin API key
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/images/avatares/
+    - assets/images/cofres/
+    - assets/images/tarjetas/
+
+  fonts:
+    - family: McLaren
+      fonts:
+        - asset: assets/fonts/McLaren_regular.ttf
+    - family: SulphurPoint
+      fonts:
+        - asset: assets/fonts/SulphurPoint_light.ttf
+          weight: 300
+        - asset: assets/fonts/SulphurPoint_regular.ttf
+          weight: 400
+        - asset: assets/fonts/SulphurPoint_bold.ttf
+          weight: 700

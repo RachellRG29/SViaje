@@ -1,0 +1,93 @@
+git status
+
+//Instalacion
+flutter create --project-name sviaje_app
+
+flutter pub get
+
+flutter doctor
+
+//Descargaremos android studio:
+https://developer.android.com/studio?hl=es-419 
+
+Selecciona la instalación estándar (Standard).
+Asegúrate de incluir Android SDK.
+Incluye Android SDK Platform-Tools.
+Incluye Android Emulator si deseas probar en un teléfono virtual.
+Finaliza la instalación.
+
+//Instalamos en la command-line Tools
+More actions
+SDK manager
+seleccionamos sdk Toolsy agregamos
+Busca Android SDK Command-line Tools (latest).
+Marca la casilla.
+Presiona Apply y luego OK.
+
+y agregamos el dispositivo android
+Entra en More Actions → Virtual Device Manager o Device Manager.
+Presiona Create Virtual Device.
+Selecciona un teléfono, por ejemplo, Pixel 7 o Pixel 8.
+Presiona Next.
+Selecciona una versión de Android disponible.
+Si aparece Download, descarga la imagen.
+Presiona Finish.
+
+
+//volvemos a vscode
+flutter doctor --android-licenses
+
+flutter doctor
+
+flutter devices
+
+flutter run
+
+
+//revisar
+More actions
+SDK manager
+Test-Path "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
+
+//para iniciar el emulador manualmente pixel 8 u 10
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Pixel_8 
+elegirlo con api 35 vanilla por q se tiene api 35
+
+
+//configurar adb en el path de windows
+C:\Users\cindy\AppData\Local\Android\Sdk\platform-tools
+C:\Users\cindy\AppData\Local\Android\Sdk\emulator
+
+flutter devices
+flutter run
+
+-------------------------------------------------------------------------
+//si falla el emulador: 
+Instalar el NDK
+Abre Android Studio y entra a Settings (Ctrl + Alt + S).
+Ve a Languages & Frameworks > Android SDK y abre la pestaña SDK Tools.
+Marca abajo Show Package Details.
+Expande NDK (Side by side) y marca exactamente 28.2.13676358.
+Marca también Android SDK Command-line Tools (latest), si no lo está.
+Pulsa Apply y espera a que termine la descarga.
+Volver a correr
+
+Con el emulador abierto, en la terminal:
+
+powershell
+flutter doctor --android-licenses
+flutter run
+
+Acepta las licencias con y. La primera vez que Gradle compile tardará, y la de antes duró unos 8 minutos por las descargas. Las siguientes serán mucho más rápidas.
+
+Si el emulador ya no aparece, corre flutter devices antes de flutter run.
+
+Para ver la app mientras tanto
+
+Chrome no está instalado en tu equipo, pero tienes Edge. Prueba el diseño ahí:
+
+powershell
+flutter run -d edge
+
+Edge usa el motor web de Flutter, y en el navegador abre el modo móvil con F12 y el ícono de dispositivo. El mapa y las pantallas se ven igual. Algunas cosas pueden diferir de Android, pero sirve para ir revisando el diseño.
