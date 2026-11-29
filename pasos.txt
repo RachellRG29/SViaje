@@ -91,3 +91,14 @@ powershell
 flutter run -d edge
 
 Edge usa el motor web de Flutter, y en el navegador abre el modo móvil con F12 y el ícono de dispositivo. El mapa y las pantallas se ven igual. Algunas cosas pueden diferir de Android, pero sirve para ir revisando el diseño.
+
+
+//----------------------
+toco descargar una vaina para convertir un video a webpanimado xd
+winget install Gyan.FFmpeg
+
+ffmpeg -version
+
+cd assets\video
+ffmpeg -i splash-sviaje.mp4 -vf "crop=iw:ih*0.86:0:0,colorkey=0xFFFFFF:0.35:0.15,format=rgba" -an -loop 1 -c:v libwebp_anim -q:v 80 logo-sviaje.webp
+cd ..\..
