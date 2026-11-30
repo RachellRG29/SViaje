@@ -1,0 +1,17 @@
+//actualizar cambios en flutter (por ejemplo la pubspec.yaml)
+
+//ejecutar con navegador edge
+flutter run -d edge
+
+//ejecutar normal
+flutter run
+
+//ejecutar con emulador 
+*abrir android studio
+*luego devices, > emulador pixel 8
+*luego en terminal de vscode
+flutter run 
+
+//ejecutar celular cindy pixel 10a
+flutter run -d 61101JEA306724
+

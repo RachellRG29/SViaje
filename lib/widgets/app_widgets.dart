@@ -111,9 +111,11 @@ Widget pillButton(
   VoidCallback onTap, {
   bool filled = true,
   double w = 220,
+  double h = 46,
 }) => GlowButton(
   text: text,
   onTap: onTap,
   width: w,
+  height: h,
   variant: filled ? GlowVariant.azul : GlowVariant.menta,
 );

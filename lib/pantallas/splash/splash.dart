@@ -63,11 +63,14 @@ class _SplashScreenState extends State<SplashScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
-    _started = true;
 
     // Decodifica el fondo al tamaño real de la pantalla (ahorra RAM).
+    // En el primer arranque el tamaño puede llegar en 0: se espera a que sea
+    // válido (esto causaba el error y el fondo faltante la primera vez).
     final mq = MediaQuery.of(context);
     final px = (mq.size.width * mq.devicePixelRatio).round();
+    if (px <= 0) return;
+    _started = true;
     _bgImage = ResizeImage(AssetImage('assets/images/${A.splash}'), width: px);
     _preload();
   }
@@ -250,7 +253,12 @@ class _SplashScreenState extends State<SplashScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image(image: _bgImage!, fit: BoxFit.cover, gaplessPlayback: true),
+          Image(
+            image: _bgImage!,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => const ColoredBox(color: C.mint),
+          ),
           // Velo blanco que se desvanece: barato y fluido (sin filtros pesados)
           RepaintBoundary(
             child: AnimatedBuilder(

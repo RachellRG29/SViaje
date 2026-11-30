@@ -66,12 +66,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     // Mismo ResizeImage que el splash: reutiliza la imagen ya decodificada.
     _bgImage = ResizeImage(
       AssetImage('assets/images/${A.splash}'),
-      width: (mq.size.width * dpr).round(),
+      width: (mq.size.width * dpr).round().clamp(1, 20000),
     );
 
     // Imágenes de las tarjetas: se decodifican al tamaño real y se precargan
     // para que el primer deslizamiento no se trabe.
-    final cw = ((mq.size.width - 72) * dpr).round();
+    final cw = ((mq.size.width - 72) * dpr).round().clamp(1, 20000);
     _cardImgs = [A.onb1, A.onb2, A.onb3]
         .map<ImageProvider>(
           (n) => ResizeImage(AssetImage('assets/images/$n'), width: cw),
@@ -138,8 +138,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _TarjetaCuerpo(
         indice: 2,
         imagen: _cardImgs[2],
-        flexImagen: 5,
-        flexContenido: 3,
+        flexImagen: 3,
+        flexContenido: 4,
         contenido: _ultimoContenido(),
         onAtras: null,
         onSiguiente: null,
