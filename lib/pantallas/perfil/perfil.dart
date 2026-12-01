@@ -240,13 +240,23 @@ class _PerfilScreenState extends State<PerfilScreen> {
               LayoutBuilder(
                 builder: (_, c) {
                   final s = (c.maxWidth - 3 * 8) / 4;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < _marcos.length; i++)
-                        _Marco(size: s, marco: _marcos[i], elegido: i == 0),
-                    ],
+                  // Siempre 8 casillas (las vacías esperan nuevos coleccionables)
+                  final total = kMarcos.length < 8 ? 8 : kMarcos.length;
+                  return ValueListenableBuilder<MarcoInfo>(
+                    valueListenable: marcoSel,
+                    builder: (_, sel, _) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < total; i++)
+                          _Marco(
+                            size: s,
+                            marco: i < kMarcos.length ? kMarcos[i] : null,
+                            elegido:
+                                i < kMarcos.length && kMarcos[i].id == sel.id,
+                          ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -264,12 +274,22 @@ class _PerfilScreenState extends State<PerfilScreen> {
               LayoutBuilder(
                 builder: (_, c) {
                   final w = (c.maxWidth - 2 * 8) / 3;
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final f in _fondos) _Fondo(w: w, archivo: f),
-                    ],
+                  final total = kFondos.length < 6 ? 6 : kFondos.length;
+                  return ValueListenableBuilder<FondoInfo>(
+                    valueListenable: fondoSel,
+                    builder: (_, sel, _) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < total; i++)
+                          _Fondo(
+                            w: w,
+                            fondo: i < kFondos.length ? kFondos[i] : null,
+                            elegido:
+                                i < kFondos.length && kFondos[i].id == sel.id,
+                          ),
+                      ],
+                    ),
                   );
                 },
               ),
@@ -279,25 +299,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
       ],
     ),
   );
-
-  static const _marcos = <_MarcoDef>[
-    _MarcoDef(C.blue),
-    _MarcoDef(C.blue, dashed: true),
-    _MarcoDef(Color(0xFF2BB5C4)),
-    _MarcoDef(Color(0xFFD9A63A)),
-    _MarcoDef(Color(0xFF7E8FE0)),
-    _MarcoDef(Color(0xFFE0A774)),
-    _MarcoDef(Color(0xFF4C9B52)),
-    _MarcoDef(null),
-  ];
-  static const _fondos = [
-    'fondos/volcan.png',
-    'fondos/lavanda.png',
-    null,
-    null,
-    null,
-    null,
-  ];
 }
 
 // -------------------------------------------------------------- cabecera
@@ -331,10 +332,19 @@ class _Cabecera extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Image.asset(
-                    'assets/images/bg-perfil.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ValueListenableBuilder<FondoInfo>(
+                    valueListenable: fondoSel,
+                    builder: (_, f, _) => AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Image.asset(
+                        'assets/images/${f.archivo}',
+                        key: ValueKey(f.id),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
                   // Lavado menta para que se lean los textos
                   ColoredBox(color: C.mint.withValues(alpha: 0.35)),
@@ -426,6 +436,9 @@ class _Llama extends StatelessWidget {
 }
 
 class _AvatarGrande extends StatelessWidget {
+  /// Cuánto sobresale un marco de imagen respecto al avatar (1.0 = igual).
+  static const double kEscalaMarco = 1;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: () => Navigator.of(context)
@@ -435,19 +448,11 @@ class _AvatarGrande extends StatelessWidget {
       height: 148,
       child: Stack(
         clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          ValueListenableBuilder<AvatarInfo>(
-            valueListenable: avatarSel,
-            builder: (_, a, _) => Container(
-              width: 148,
-              height: 148,
-              padding: const EdgeInsets.all(3),
-              decoration: const BoxDecoration(
-                color: C.blue,
-                shape: BoxShape.circle,
-              ),
-              child: ClipOval(child: img(a.archivo)),
-            ),
+          ValueListenableBuilder<MarcoInfo>(
+            valueListenable: marcoSel,
+            builder: (_, m, _) => _avatarConMarco(m),
           ),
           Positioned(
             right: 6,
@@ -473,6 +478,61 @@ class _AvatarGrande extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _foto(double d) => ValueListenableBuilder<AvatarInfo>(
+    valueListenable: avatarSel,
+    builder: (_, a, _) => SizedBox(
+      width: d,
+      height: d,
+      child: ClipOval(child: img(a.archivo)),
+    ),
+  );
+
+  Widget _avatarConMarco(MarcoInfo m) {
+    // Marco de imagen (coleccionable): avatar un poco más chico + marco encima
+    if (m.archivo != null) {
+      return Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          _foto(136),
+          IgnorePointer(
+            child: Image.asset(
+              'assets/images/${m.archivo}',
+              width: 170 * kEscalaMarco,
+              height: 170 * kEscalaMarco,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      );
+    }
+    // Marco predeterminado punteado
+    if (m.punteado) {
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          _foto(140),
+          CustomPaint(
+            size: const Size(148, 148),
+            painter: _Aro(m.color ?? C.blue, true),
+          ),
+        ],
+      );
+    }
+    // Marco predeterminado: aro azul liso
+    return Container(
+      width: 148,
+      height: 148,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: m.color ?? C.blue,
+        shape: BoxShape.circle,
+      ),
+      child: _foto(142),
+    );
+  }
 }
 
 class _Nivel extends StatelessWidget {
@@ -589,12 +649,6 @@ class _AroNivel extends CustomPainter {
 }
 
 // ------------------------------------------------------ marcos y fondos
-class _MarcoDef {
-  final Color? color;
-  final bool dashed;
-  const _MarcoDef(this.color, {this.dashed = false});
-}
-
 class _Marco extends StatelessWidget {
   const _Marco({
     required this.size,
@@ -602,26 +656,51 @@ class _Marco extends StatelessWidget {
     required this.elegido,
   });
   final double size;
-  final _MarcoDef marco;
+  final MarcoInfo? marco; // null = casilla vacía
   final bool elegido;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    padding: const EdgeInsets.all(6),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(
-        color: elegido ? C.blue : Colors.black38,
-        width: elegido ? 1.4 : 1,
+  Widget build(BuildContext context) {
+    final m = marco;
+    Widget? dentro;
+    if (m != null) {
+      dentro = m.archivo != null
+          ? Image.asset(
+              'assets/images/${m.archivo}',
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            )
+          : CustomPaint(painter: _Aro(m.color ?? C.blue, m.punteado));
+    }
+    final bloqueado = m != null && !m.desbloqueado;
+    return GestureDetector(
+      // Solo se pueden elegir los desbloqueados (el backend decidirá cuáles)
+      onTap: m == null || bloqueado ? null : () => marcoSel.value = m,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: elegido ? C.blue : Colors.black38,
+            width: elegido ? 1.6 : 1,
+          ),
+        ),
+        child: bloqueado
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(opacity: 0.35, child: dentro),
+                  const Icon(Icons.lock_outline, size: 20, color: C.dark),
+                ],
+              )
+            : dentro,
       ),
-    ),
-    child: marco.color == null
-        ? null
-        : CustomPaint(painter: _Aro(marco.color!, marco.dashed)),
-  );
+    );
+  }
 }
 
 class _Aro extends CustomPainter {
@@ -652,24 +731,50 @@ class _Aro extends CustomPainter {
 }
 
 class _Fondo extends StatelessWidget {
-  const _Fondo({required this.w, required this.archivo});
+  const _Fondo({required this.w, required this.fondo, required this.elegido});
   final double w;
-  final String? archivo;
+  final FondoInfo? fondo; // null = casilla vacía
+  final bool elegido;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: SizedBox(
-      width: w,
-      height: w * 0.62,
-      child: archivo == null
-          ? const ColoredBox(color: Color(0xFFD9D9D9))
-          : Image.asset(
-              'assets/images/$archivo',
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  const ColoredBox(color: Color(0xFFD9D9D9)),
-            ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final f = fondo;
+    final bloqueado = f != null && !f.desbloqueado;
+    return GestureDetector(
+      onTap: f == null || bloqueado ? null : () => fondoSel.value = f,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: w,
+        height: w * 0.62,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: elegido ? C.blue : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: f == null
+              ? const ColoredBox(color: Color(0xFFD9D9D9))
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/${f.archivo}',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const ColoredBox(color: Color(0xFFD9D9D9)),
+                    ),
+                    if (bloqueado)
+                      const ColoredBox(
+                        color: Color(0x88FFFFFF),
+                        child: Icon(Icons.lock_outline, color: C.dark),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 }
