@@ -274,10 +274,17 @@ class _HomeScreenState extends State<HomeScreen>
       if (mounted) Navigator.pushNamed(context, '/aviso');
       return;
     }
+    // Además del mapa, el cofre regala un coleccionable que aún no tienes
+    // (los stickers premium solo salen para usuarios Plus).
+    final premio = ganarColeccionable(premium: Sesion.esPremium);
     Toast.mostrar(
       context,
-      '¡Mapa guardado en tu cuenta!',
+      premio == null
+          ? '¡Mapa guardado en tu cuenta!'
+          : '¡Mapa guardado! Ganaste ${premio.tipo}: ${premio.nombre}',
       tipo: TipoToast.exito,
+      accion: premio == null ? null : 'Ver',
+      onAccion: premio == null ? null : () => SviajeNavbar.irA(context, 3, 0),
     );
     await _revelarSecreto();
   }

@@ -47,6 +47,9 @@ flutter:
     - assets/images/avatares/
     - assets/images/cofres/
     - assets/images/tarjetas/
+    - assets/images/stickers/p-botanica/
+    - assets/images/stickers/p-morado-premium/
+    - assets/images/stickers/p-playa/
   
     - assets/video/
 
