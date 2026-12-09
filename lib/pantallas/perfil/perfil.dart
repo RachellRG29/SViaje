@@ -249,75 +249,256 @@ class _PerfilScreenState extends State<PerfilScreen> {
   );
 
   // ---------------------------------------------------------- Coleccionables
-  Widget _pestanaColeccionables() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: Column(
+  // Se redibuja cada vez que se gana o compra un coleccionable.
+  Widget _pestanaColeccionables() => ValueListenableBuilder<Set<String>>(
+    valueListenable: desbloqueados,
+    builder: (context, _, _) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _tarjeta,
+            child: Column(
+              children: [
+                _tituloSeccion('Mis marcos'),
+                const SizedBox(height: 10),
+                LayoutBuilder(
+                  builder: (_, c) {
+                    final s = (c.maxWidth - 3 * 8) / 4;
+                    // Siempre 8 casillas (las vacías esperan nuevos coleccionables)
+                    final total = kMarcos.length < 8 ? 8 : kMarcos.length;
+                    return ValueListenableBuilder<MarcoInfo>(
+                      valueListenable: marcoSel,
+                      builder: (_, sel, _) => Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (var i = 0; i < total; i++)
+                            _Marco(
+                              size: s,
+                              marco: i < kMarcos.length ? kMarcos[i] : null,
+                              elegido:
+                                  i < kMarcos.length && kMarcos[i].id == sel.id,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _tarjeta,
+            child: Column(
+              children: [
+                _tituloSeccion('Mis fondos'),
+                const SizedBox(height: 10),
+                LayoutBuilder(
+                  builder: (_, c) {
+                    final w = (c.maxWidth - 2 * 8) / 3;
+                    final total = kFondos.length < 6 ? 6 : kFondos.length;
+                    return ValueListenableBuilder<FondoInfo>(
+                      valueListenable: fondoSel,
+                      builder: (_, sel, _) => Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (var i = 0; i < total; i++)
+                            _Fondo(
+                              w: w,
+                              fondo: i < kFondos.length ? kFondos[i] : null,
+                              elegido:
+                                  i < kFondos.length && kFondos[i].id == sel.id,
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: _tarjeta,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _tituloSeccion('Mis stickers'),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'Gánalos abriendo cofres y completando retos, o consigue el paquete completo en la tienda.',
+                    style: body(12),
+                  ),
+                ),
+                for (final p in kPaquetesStickers) ...[
+                  const SizedBox(height: 14),
+                  _PaqueteVista(paquete: p),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Aviso al tocar un coleccionable bloqueado: cómo conseguirlo.
+void _avisoBloqueado(BuildContext context, String que) {
+  Toast.mostrar(
+    context,
+    'Gana $que en cofres y retos, o consíguelo ya en la tienda',
+    accion: 'Tienda',
+    onAccion: () => SviajeNavbar.irA(context, 2, 3),
+  );
+}
+
+// ------------------------------------------------------------- stickers
+class _PaqueteVista extends StatelessWidget {
+  const _PaqueteVista({required this.paquete});
+  final PaqueteStickers paquete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paquete;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: _tarjeta,
-          child: Column(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
             children: [
-              _tituloSeccion('Mis marcos'),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (_, c) {
-                  final s = (c.maxWidth - 3 * 8) / 4;
-                  // Siempre 8 casillas (las vacías esperan nuevos coleccionables)
-                  final total = kMarcos.length < 8 ? 8 : kMarcos.length;
-                  return ValueListenableBuilder<MarcoInfo>(
-                    valueListenable: marcoSel,
-                    builder: (_, sel, _) => Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var i = 0; i < total; i++)
-                          _Marco(
-                            size: s,
-                            marco: i < kMarcos.length ? kMarcos[i] : null,
-                            elegido:
-                                i < kMarcos.length && kMarcos[i].id == sel.id,
-                          ),
-                      ],
-                    ),
-                  );
-                },
+              Text(p.nombre, style: title(13.5)),
+              if (p.premium) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: C.blue,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('Premium', style: body(10.5, Colors.white)),
+                ),
+              ],
+              const Spacer(),
+              Text(
+                '${p.conseguidos}/${p.stickers.length}',
+                style: body(12, p.completo ? C.blue : C.dark),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: _tarjeta,
-          child: Column(
-            children: [
-              _tituloSeccion('Mis fondos'),
-              const SizedBox(height: 10),
-              LayoutBuilder(
-                builder: (_, c) {
-                  final w = (c.maxWidth - 2 * 8) / 3;
-                  final total = kFondos.length < 6 ? 6 : kFondos.length;
-                  return ValueListenableBuilder<FondoInfo>(
-                    valueListenable: fondoSel,
-                    builder: (_, sel, _) => Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var i = 0; i < total; i++)
-                          _Fondo(
-                            w: w,
-                            fondo: i < kFondos.length ? kFondos[i] : null,
-                            elegido:
-                                i < kFondos.length && kFondos[i].id == sel.id,
-                          ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ],
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: p.conseguidos / p.stickers.length,
+            minHeight: 5,
+            backgroundColor: C.mint,
+            color: C.blue,
           ),
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (_, c) {
+            final s = (c.maxWidth - 4 * 8) / 5;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final st in p.stickers) _Sticker(size: s, sticker: st),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _Sticker extends StatelessWidget {
+  const _Sticker({required this.size, required this.sticker});
+  final double size;
+  final StickerInfo sticker;
+
+  // Matriz de escala de grises para los bloqueados.
+  static const _gris = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final st = sticker;
+    final bloqueado = !st.desbloqueado;
+    final imagen = Image.asset(
+      'assets/images/${st.archivo}',
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) =>
+          const Icon(Icons.image_not_supported_outlined, color: Colors.black26),
+    );
+    return GestureDetector(
+      onTap: () => bloqueado
+          ? _avisoBloqueado(context, 'este sticker')
+          : _verSticker(context, st),
+      child: Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: bloqueado ? const Color(0xFFF1F1F1) : C.mint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: bloqueado
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(
+                    opacity: 0.3,
+                    child: ColorFiltered(colorFilter: _gris, child: imagen),
+                  ),
+                  const Icon(Icons.lock_outline, size: 18, color: C.dark),
+                ],
+              )
+            : imagen,
+      ),
+    );
+  }
+}
+
+void _verSticker(BuildContext context, StickerInfo st) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: Text(st.nombre, style: title(17), textAlign: TextAlign.center),
+      content: SizedBox(
+        width: 180,
+        height: 180,
+        child: Image.asset(
+          'assets/images/${st.archivo}',
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text('Cerrar', style: body(15, C.blue)),
         ),
       ],
     ),
@@ -697,8 +878,12 @@ class _Marco extends StatelessWidget {
     }
     final bloqueado = m != null && !m.desbloqueado;
     return GestureDetector(
-      // Solo se pueden elegir los desbloqueados (el backend decidirá cuáles)
-      onTap: m == null || bloqueado ? null : () => marcoSel.value = m,
+      // Solo se pueden elegir los desbloqueados; los demás dicen cómo ganarlos.
+      onTap: m == null
+          ? null
+          : bloqueado
+          ? () => _avisoBloqueado(context, 'este marco')
+          : () => marcoSel.value = m,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: size,
@@ -764,7 +949,11 @@ class _Fondo extends StatelessWidget {
     final f = fondo;
     final bloqueado = f != null && !f.desbloqueado;
     return GestureDetector(
-      onTap: f == null || bloqueado ? null : () => fondoSel.value = f,
+      onTap: f == null
+          ? null
+          : bloqueado
+          ? () => _avisoBloqueado(context, 'este fondo')
+          : () => fondoSel.value = f,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: w,
