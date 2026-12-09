@@ -580,7 +580,13 @@ class _AvatarGrande extends StatelessWidget {
 class _Nivel extends StatelessWidget {
   const _Nivel();
   @override
-  Widget build(BuildContext context) => Stack(
+  Widget build(BuildContext context) => ValueListenableBuilder<Usuario?>(
+    valueListenable: Sesion.usuario,
+    builder: (_, u, _) =>
+        _contenido(u?.nivel ?? 0, u?.xp ?? 0, u?.xpSiguiente ?? 100),
+  );
+
+  Widget _contenido(int nivel, int xp, int sig) => Stack(
     clipBehavior: Clip.none,
     children: [
       // Barra de experiencia (queda detrás del círculo de nivel)
@@ -611,7 +617,7 @@ class _Nivel extends StatelessWidget {
                   ),
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
-                    widthFactor: 0.06,
+                    widthFactor: sig <= 0 ? 0.0 : (xp / sig).clamp(0.02, 1.0),
                     child: Container(
                       decoration: BoxDecoration(
                         color: C.blue,
@@ -622,7 +628,7 @@ class _Nivel extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Text('1/20', style: body(13)),
+              Text('$xp/$sig', style: body(13)),
             ],
           ),
         ),
@@ -643,7 +649,7 @@ class _Nivel extends StatelessWidget {
                 errorBuilder: (_, _, _) => const _NivelRespaldo(),
               ),
             ),
-            Text('Nivel 1', style: body(14)),
+            Text('Nivel $nivel', style: body(14)),
           ],
         ),
       ),
@@ -722,7 +728,7 @@ class _Marco extends StatelessWidget {
     final bloqueado = m != null && !Coleccion.marco(m);
     return GestureDetector(
       // Solo se pueden elegir los desbloqueados (el backend decidirá cuáles)
-      onTap: m == null || bloqueado ? null : () => marcoSel.value = m,
+      onTap: m == null || bloqueado ? null : () => Sesion.elegirMarco(m),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: size,
@@ -797,7 +803,7 @@ class _Fondo extends StatelessWidget {
     final f = fondo;
     final bloqueado = f != null && !Coleccion.fondo(f);
     return GestureDetector(
-      onTap: f == null || bloqueado ? null : () => fondoSel.value = f,
+      onTap: f == null || bloqueado ? null : () => Sesion.elegirFondo(f),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         width: w,

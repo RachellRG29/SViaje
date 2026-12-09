@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../servicios/api.dart' show ApiError;
 import '../../servicios/sesion.dart';
 import '../../tema/app_theme.dart';
 import '../../tema/estado.dart';
@@ -144,11 +145,14 @@ class _HojaIntercambioState extends State<_HojaIntercambio> {
       no: 'Cancelar',
     );
     if (!si || !mounted) return;
-    Coleccion.intercambiar(mio.clave, suyo.clave);
-    // Si estaba puesto como fondo del perfil, vuelve al predeterminado.
-    if (mio.clave == 'fondo:${fondoSel.value.id}') {
-      fondoSel.value = kFondos.first;
+    try {
+      // El servidor valida y hace el cambio (y quita el fondo si estaba puesto).
+      await Sesion.intercambiar(mio.clave, suyo.clave);
+    } on ApiError catch (e) {
+      if (mounted) Toast.mostrar(context, e.mensaje, tipo: TipoToast.error);
+      return;
     }
+    if (!mounted) return;
     setState(() => _sel = null);
     Toast.mostrar(
       context,

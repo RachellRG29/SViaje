@@ -8,6 +8,8 @@ import '../../widgets/app_widgets.dart';
 import '../../widgets/toast.dart';
 import '../../servicios/sesion.dart';
 import '../tienda/tienda.dart' show mostrarPlus, esPlus;
+import '../../widgets/sviajito_widgets.dart';
+export '../../widgets/sviajito_widgets.dart';
 import 'descuentos.dart';
 import 'intercambio.dart';
 
@@ -110,11 +112,30 @@ class BotonesRapidosHome extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      _b(context, Icons.smart_toy_rounded, 'SViajito', () {
-        if (Sesion.requiereCuenta(context, 'hablar con SViajito')) {
-          mostrarSViajito(context);
-        }
-      }, destacado: true),
+      Tooltip(
+        message: 'SViajito',
+        child: GestureDetector(
+          onTap: () {
+            if (Sesion.requiereCuenta(context, 'hablar con SViajito')) {
+              mostrarSViajito(context);
+            }
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const CaraSViajito(size: 40),
+          ),
+        ),
+      ),
       _b(context, Icons.flag_rounded, 'Misión de tu avatar', () {
         if (Sesion.requiereCuenta(context, 'tener la misión de tu avatar')) {
           mostrarMisionAvatar(context);
@@ -192,15 +213,7 @@ class _EventoSViajitoPillState extends State<EventoSViajitoPill> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: const BoxDecoration(
-              color: C.lime,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.smart_toy_rounded, size: 16, color: C.dark),
-          ),
+          const CaraSViajito(size: 28, borde: false),
           const SizedBox(width: 8),
           Text('SViajito llegó · ', style: body(13, Colors.white)),
           Text(_texto, style: body(13, C.lime)),
@@ -216,21 +229,7 @@ void mostrarEventoSViajito(BuildContext context, {VoidCallback? onAceptar}) {
   _hoja(context, (ctx) {
     return ListView(
       children: [
-        Center(
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: const BoxDecoration(
-              color: C.blue,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.smart_toy_rounded,
-              size: 40,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        Center(child: const SViajitoAnimado(alto: 170)),
         const SizedBox(height: 12),
         Center(child: Text('¡SViajito llegó a El Salvador!', style: title(20))),
         const SizedBox(height: 6),
@@ -392,25 +391,21 @@ class _ChatSViajitoState extends State<_ChatSViajito> {
     children: [
       Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: C.blue,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.smart_toy_rounded, color: Colors.white),
-          ),
+          const CaraSViajito(size: 44),
           const SizedBox(width: 12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('SViajito', style: title(18)),
-              Text('Tu guía por El Salvador', style: body(13)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('SViajito', style: title(18)),
+                Text('Tu guía por El Salvador', style: body(13)),
+              ],
+            ),
           ),
         ],
       ),
+      const SizedBox(height: 8),
+      const SViajitoAnimado(alto: 170),
       const SizedBox(height: 12),
       Expanded(
         child: ListView.builder(
@@ -418,26 +413,31 @@ class _ChatSViajitoState extends State<_ChatSViajito> {
           itemCount: _msgs.length,
           itemBuilder: (_, i) {
             final m = _msgs[i];
-            return Align(
-              alignment: m.mio ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.74,
-                ),
-                decoration: BoxDecoration(
-                  color: m.mio ? C.blue : C.mint,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  m.texto,
-                  style: body(14, m.mio ? Colors.white : C.dark),
-                ),
+            final burbuja = Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.74,
               ),
+              decoration: BoxDecoration(
+                color: m.mio ? C.blue : C.mint,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(
+                m.texto,
+                style: body(14, m.mio ? Colors.white : C.dark),
+              ),
+            );
+            if (m.mio) {
+              return Align(alignment: Alignment.centerRight, child: burbuja);
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const CaraSViajito(size: 30, borde: false),
+                const SizedBox(width: 6),
+                Flexible(child: burbuja),
+              ],
             );
           },
         ),

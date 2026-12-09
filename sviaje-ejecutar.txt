@@ -1,4 +1,5 @@
 //Backend
+cd sviaje_backend   
 npm run migrar
 npm start
 

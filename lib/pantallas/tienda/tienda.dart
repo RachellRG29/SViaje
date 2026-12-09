@@ -5,6 +5,7 @@ import '../../tema/estado.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/sviaje_navbar.dart';
 import '../../widgets/toast.dart';
+import '../../servicios/api.dart' show ApiError;
 import '../../servicios/sesion.dart';
 
 // ============================================================================
@@ -354,7 +355,7 @@ class _TiendaScreenState extends State<TiendaScreen> {
         ValueListenableBuilder<int>(
           valueListenable: monedas,
           builder: (_, m, _) => GestureDetector(
-            onTap: () => monedas.value += 100,
+            onTap: () => Sesion.recargarPrueba(100),
             child: Container(
               height: 36,
               padding: const EdgeInsets.fromLTRB(10, 0, 6, 0),
@@ -868,7 +869,7 @@ class _HojaArticulo extends StatelessWidget {
                   if (!Sesion.requiereCuenta(context, 'conseguir artículos')) {
                     return;
                   }
-                  _dar(context, a);
+                  _comprar(context, a);
                 },
                 w: 250,
                 h: 42,
@@ -893,20 +894,24 @@ class _HojaArticulo extends StatelessWidget {
           _aviso(context, 'Te faltan $faltan monedas', tipo: TipoToast.info);
           return;
         }
-        monedas.value -= a.precio;
-        _dar(context, a);
+        _comprar(context, a);
       },
       w: 250,
       h: 42,
     );
   }
 
-  void _dar(BuildContext context, Articulo a) {
-    poseidos.value = {...poseidos.value, a.id};
-    if (a.desbloquea != null) Coleccion.desbloquear([a.desbloquea!]);
-    if (a.paquete != null) Coleccion.desbloquearPaquete(a.paquete!);
-    _aviso(context, '¡Conseguiste ${a.nombre}!');
-    Navigator.of(context).pop();
+  /// El servidor cobra y entrega; la app solo muestra el resultado.
+  Future<void> _comprar(BuildContext context, Articulo a) async {
+    try {
+      await Sesion.comprar(a.id);
+      if (!context.mounted) return;
+      _aviso(context, '¡Conseguiste ${a.nombre}!');
+      Navigator.of(context).pop();
+    } on ApiError catch (e) {
+      if (!context.mounted) return;
+      _aviso(context, e.mensaje, tipo: TipoToast.info);
+    }
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../../servicios/api.dart' show ApiError;
 import '../../servicios/mapa_servicios.dart';
 import '../../servicios/sesion.dart';
 import '../../servicios/ubicacion.dart';
@@ -26,9 +27,10 @@ import 'home_extras.dart';
 ///   reward    -> cofre abierto con mapa
 enum Stage { none, offer, challenge, arrived, reward }
 
-/// true = el botón de distancia deja avanzar el reto aunque no estés cerca
-/// (para probar en casa). Ponlo en false para la versión real.
-const bool kModoPrueba = true;
+/// false (normal): hay que caminar hasta el cofre o el destino; el botón solo
+/// muestra cuántos metros faltan. Para probar en casa sin moverte:
+///   flutter run ... --dart-define=MODO_PRUEBA=true
+const bool kModoPrueba = bool.fromEnvironment('MODO_PRUEBA');
 
 /// A cuántos metros del cofre se considera "llegaste".
 const double kRadioLlegada = 40;
@@ -255,37 +257,62 @@ class _HomeScreenState extends State<HomeScreen>
     if (d <= kRadioLlegada || kModoPrueba) {
       setState(() => _stage = Stage.arrived);
     } else {
-      Toast.mostrar(context, 'Aún estás a ${formatoDistancia(d)} del cofre');
+      Toast.mostrar(
+        context,
+        'Aún estás a ${formatoDistancia(d)} del cofre. ¡Camina hacia él!',
+      );
     }
   }
 
   /// Último paso: el cofre se abre, desaparece del mapa y la tarjeta se cierra.
+  bool _reclamando = false;
+
   Future<void> _reclamar() async {
-    final tipoCofre = _tipoRecompensa ?? Sesion.tipoCofre;
+    if (_reclamando) return;
     final c = _cofre;
-    if (c != null) _abiertos.add(c.id);
-    setState(() {
-      _stage = Stage.none;
-      _caminoCofre = [];
-      _cofre = null;
-      _tipoRecompensa = null;
-    });
+    final deSViajito = _tipoRecompensa != null;
     if (Sesion.esInvitado) {
       // El invitado no se lleva la recompensa: se le invita a registrarse.
+      if (c != null) _abiertos.add(c.id);
+      setState(() {
+        _stage = Stage.none;
+        _caminoCofre = [];
+        _cofre = null;
+        _tipoRecompensa = null;
+      });
       if (mounted) Navigator.pushNamed(context, '/aviso');
       return;
     }
-    // Los cofres también pueden traer un marco, fondo o sticker.
-    final premio = Coleccion.premiar(tipoCofre, premium: Sesion.esPremium);
-    Toast.mostrar(
-      context,
-      premio == null
-          ? '¡Mapa guardado en tu cuenta!'
-          : '¡Mapa guardado! Desbloqueaste: $premio',
-      tipo: TipoToast.exito,
-      duracion: const Duration(seconds: 4),
-    );
-    await _revelarSecreto();
+    _reclamando = true;
+    try {
+      // El servidor decide el premio, la XP y las monedas.
+      final r = await Sesion.abrirCofre(deSViajito ? 'sviajito' : 'mapa');
+      if (!mounted) return;
+      if (c != null) _abiertos.add(c.id);
+      setState(() {
+        _stage = Stage.none;
+        _caminoCofre = [];
+        _cofre = null;
+        _tipoRecompensa = null;
+      });
+      final extra = [
+        '+${r.xp} XP',
+        if (r.premio != null) 'Desbloqueaste: ${r.premio}',
+        if (r.subioNivel) '¡Subiste de nivel!',
+      ].join(' · ');
+      Toast.mostrar(
+        context,
+        '¡Mapa guardado! $extra',
+        tipo: TipoToast.exito,
+        duracion: const Duration(seconds: 4),
+      );
+      await _revelarSecreto();
+    } on ApiError catch (e) {
+      // No se pierde el cofre: sigue en pantalla para volver a intentar.
+      if (mounted) Toast.mostrar(context, e.mensaje, tipo: TipoToast.error);
+    } finally {
+      _reclamando = false;
+    }
   }
 
   /// El mapa secreto revela un lugar cercano (cuando se conecte el servidor,
@@ -521,23 +548,42 @@ class _HomeScreenState extends State<HomeScreen>
     return 'Voy delante de ti. Nos faltan ${formatoDistancia(d)}; sigue las indicaciones.';
   }
 
-  /// Llegaron al destino: SViajito regala un cofre (común, poco común o raro).
-  void _llegoSViajito() {
-    final tipo = cofreConSViajito(
-      premiumTipo: Sesion.esPremium
-          ? Sesion.usuario.value?.tipoCofrePremium
-          : null,
-    );
-    setState(() {
-      _ruta = null;
-      _navegando = false;
-      _calculando = false;
-      _conSViajito = false;
-      _lugar = null;
-      _tipoRecompensa = tipo;
-      _cofre = Cofre(-1, _destinoSViajito.punto);
-      _stage = Stage.reward;
-    });
+  bool _llegando = false;
+
+  /// Llegaron al destino: el servidor sortea el cofre de SViajito
+  /// (común, poco común o raro) y solo lo da una vez al año.
+  Future<void> _llegoSViajito() async {
+    if (_llegando) return;
+    _llegando = true;
+    try {
+      final tipo = await Sesion.llegadaSViajito();
+      if (!mounted) return;
+      setState(() {
+        _ruta = null;
+        _navegando = false;
+        _calculando = false;
+        _conSViajito = false;
+        _lugar = null;
+        _tipoRecompensa = tipo;
+        _cofre = Cofre(-1, _destinoSViajito.punto);
+        _stage = Stage.reward;
+      });
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.status != 0) {
+        // Ya lo reclamó este año (u otro error del servidor): termina el reto.
+        setState(() {
+          _ruta = null;
+          _navegando = false;
+          _calculando = false;
+          _conSViajito = false;
+          _lugar = null;
+        });
+      }
+      Toast.mostrar(context, e.mensaje, tipo: TipoToast.error);
+    } finally {
+      _llegando = false;
+    }
   }
 
   /// SViajito va ~150 m por delante de ti sobre la ruta (null si no hay ruta).
@@ -1316,7 +1362,7 @@ class _MarcadorSViajito extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: C.blue,
+          color: C.mint,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: [
@@ -1327,10 +1373,16 @@ class _MarcadorSViajito extends StatelessWidget {
             ),
           ],
         ),
-        child: const Icon(
-          Icons.smart_toy_rounded,
-          color: Colors.white,
-          size: 24,
+        child: ClipOval(
+          child: Image.asset(
+            kSViajitoCabeza,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.smart_toy_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
         ),
       ),
       const SizedBox(height: 2),

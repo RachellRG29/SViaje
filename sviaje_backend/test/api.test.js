@@ -8,6 +8,8 @@ const { tipoCofre } = require('../src/cofres');
 const V = require('../src/validadores');
 
 let base, pool, server;
+let azarValor = 0.1; // 0.1 = siempre cae premio
+const azarFijo = () => azarValor;
 const call = async (m, p, body, token) => {
     const r = await fetch(base + p, {
         method: m,
@@ -24,10 +26,12 @@ const ok = {
 before(async () => {
     const db = newDb();
     db.public.none(fs.readFileSync(path.join(__dirname, '../sql/001_schema.sql'), 'utf8'));
+    db.public.none(fs.readFileSync(path.join(__dirname, '../sql/003_progreso.sql'), 'utf8'));
     const { Pool } = db.adapters.createPg();
     pool = new Pool();
     const app = createApp({
         pool, jwtSecret: 'secreto-de-prueba-largo', dev: true, limites: false, bcryptCosto: 4,
+        azar: () => azarFijo(),
         verificarGoogle: async (t) => {
             if (t.startsWith('bueno')) return { sub: 'g-123', email: 'gil@gmail.com', email_verified: true, name: 'Gilberto Lizama' };
             throw new Error('mal');
@@ -143,4 +147,130 @@ test('avatar por sexo y cambio de avatar', async () => {
     assert.equal((await call('PATCH', '/me/avatar', { avatar: '../../etc/passwd' }, t)).s, 422);
     assert.equal((await call('GET', '/me', null, t)).j.usuario.avatar, 'avatares/t-surfista.png');
     assert.equal((await call('PATCH', '/me/avatar', { avatar: 'avatares/t-surfista.png' })).s, 401);
+});
+
+// ------------------------------------------------------------ progreso
+const nuevo = async (email, extra = {}) => {
+    const r = await call('POST', '/auth/register', { ...ok, email, ...extra });
+    return r.j.accessToken;
+};
+
+test('progreso nuevo: monedas, colección vacía y marco/fondo por defecto', async () => {
+    const t = await nuevo('prog1@correo.com');
+    const r = await call('GET', '/me/progreso', null, t);
+    assert.equal(r.s, 200);
+    assert.deepEqual(r.j.progreso.coleccion, []);
+    assert.equal(r.j.progreso.marcoSel, 'azul');
+    assert.equal(r.j.progreso.fondoSel, 'predeterminado');
+    assert.equal(r.j.progreso.monedas, 500);
+    assert.equal((await call('GET', '/me/progreso')).s, 401);
+});
+
+test('cofre del mapa: premio, XP, monedas y subir de nivel', async () => {
+    const t = await nuevo('prog2@correo.com');
+    azarValor = 0.1;
+    const a = await call('POST', '/cofres/abrir', { origen: 'mapa' }, t);
+    assert.equal(a.s, 200);
+    assert.equal(a.j.tipoCofre, 'comun');
+    assert.ok(a.j.premio && a.j.premio.clave);
+    assert.equal(a.j.xpGanada, 20);
+    assert.equal(a.j.usuario.xp, 20);
+    assert.equal(a.j.usuario.monedas, 510);
+    assert.ok(a.j.progreso.coleccion.includes(a.j.premio.clave));
+    // sin suerte no hay premio
+    azarValor = 0.99;
+    const b = await call('POST', '/cofres/abrir', { origen: 'mapa' }, t);
+    assert.equal(b.j.premio, null);
+    assert.equal(b.j.usuario.xp, 40);
+    // 100 de XP suben el nivel 0 -> 1
+    for (let i = 0; i < 2; i++) await call('POST', '/cofres/abrir', { origen: 'mapa' }, t);
+    const c = await call('POST', '/cofres/abrir', { origen: 'mapa' }, t);
+    assert.equal(c.j.usuario.nivel, 1);
+    assert.equal(c.j.subioNivel, 1);
+    assert.equal((await call('POST', '/cofres/abrir', { origen: 'otro' }, t)).s, 422);
+    assert.equal((await call('POST', '/cofres/abrir', { origen: 'mapa' })).s, 401);
+});
+
+test('un registrado nunca recibe marcos/stickers Plus de un cofre', async () => {
+    const t = await nuevo('prog3@correo.com');
+    await call('POST', '/dev/plan', { plan: 'registrado', nivel: 100 }, t);
+    azarValor = 0.5; // siempre cae premio (raro 70 %)
+    for (let i = 0; i < 12; i++) {
+        const r = await call('POST', '/cofres/abrir', { origen: 'mapa' }, t);
+        azarValor = (azarValor + 0.137) % 0.69;
+        if (r.j.premio) {
+            assert.ok(!r.j.premio.clave.includes('p-morado-premium'), r.j.premio.clave);
+            assert.notEqual(r.j.premio.clave, 'marco:explorador');
+        }
+    }
+    azarValor = 0.1;
+});
+
+test('SViajito: llegada, un cofre por año y reclamo', async () => {
+    const t = await nuevo('prog4@correo.com');
+    assert.equal((await call('POST', '/cofres/abrir', { origen: 'sviajito' }, t)).s, 409); // sin llegada
+    azarValor = 0.0;
+    const l = await call('POST', '/cofres/sviajito/llegada', {}, t);
+    assert.equal(l.s, 200);
+    assert.equal(l.j.tipoCofre, 'comun');
+    const l2 = await call('POST', '/cofres/sviajito/llegada', {}, t); // idempotente
+    assert.equal(l2.j.tipoCofre, 'comun');
+    azarValor = 0.99;
+    const a = await call('POST', '/cofres/abrir', { origen: 'sviajito' }, t);
+    assert.equal(a.s, 200);
+    assert.equal(a.j.tipoCofre, 'comun');
+    assert.equal(a.j.xpGanada, 120); // 20 + 100 extra
+    assert.equal((await call('POST', '/cofres/abrir', { origen: 'sviajito' }, t)).s, 409); // ya reclamado
+    azarValor = 0.1;
+});
+
+test('tienda: compra, saldo, duplicado, plus y recarga de prueba', async () => {
+    const t = await nuevo('prog5@correo.com');
+    const a = await call('POST', '/tienda/comprar', { articulo: 'm-pupusas' }, t);
+    assert.equal(a.s, 200);
+    assert.equal(a.j.usuario.monedas, 380);
+    assert.ok(a.j.progreso.coleccion.includes('marco:pupusas'));
+    assert.equal((await call('POST', '/tienda/comprar', { articulo: 'm-pupusas' }, t)).s, 409);
+    assert.equal((await call('POST', '/tienda/comprar', { articulo: 'inventado' }, t)).s, 404);
+    assert.equal((await call('POST', '/tienda/comprar', { articulo: 'm-explorador' }, t)).s, 403);
+    const b = await call('POST', '/tienda/comprar', { articulo: 'pk-botanica' }, t);
+    assert.equal(b.s, 200);
+    assert.equal(b.j.usuario.monedas, 180);
+    assert.ok(b.j.progreso.coleccion.includes('sticker:p-botanica/loto'));
+    // no alcanza: nada se entrega ni se cobra
+    const c = await call('POST', '/tienda/comprar', { articulo: 'f-playa' }, t);
+    assert.equal(c.s, 402);
+    const me = await call('GET', '/me/progreso', null, t);
+    assert.equal(me.j.progreso.monedas, 180);
+    assert.ok(!me.j.progreso.coleccion.includes('fondo:playa'));
+    assert.ok(!me.j.progreso.coleccion.includes('articulo:f-playa'));
+    await call('POST', '/dev/monedas', { cantidad: 500 }, t);
+    assert.equal((await call('POST', '/tienda/comprar', { articulo: 'f-playa' }, t)).s, 200);
+});
+
+test('elegir marco y fondo: solo los desbloqueados', async () => {
+    const t = await nuevo('prog6@correo.com');
+    assert.equal((await call('PATCH', '/me/personalizacion', { marco: 'azul-punteado' }, t)).s, 200);
+    assert.equal((await call('PATCH', '/me/personalizacion', { marco: 'pupusas' }, t)).s, 403);
+    assert.equal((await call('PATCH', '/me/personalizacion', { fondo: 'playa' }, t)).s, 403);
+    await call('POST', '/tienda/comprar', { articulo: 'f-playa' }, t);
+    const r = await call('PATCH', '/me/personalizacion', { fondo: 'playa' }, t);
+    assert.equal(r.s, 200);
+    assert.equal(r.j.progreso.fondoSel, 'playa');
+    assert.equal(r.j.progreso.marcoSel, 'azul-punteado');
+});
+
+test('intercambio: valida dueño, categoría y repetidos', async () => {
+    const t = await nuevo('prog7@correo.com');
+    await call('POST', '/tienda/comprar', { articulo: 'f-botanica' }, t);
+    await call('PATCH', '/me/personalizacion', { fondo: 'botanica' }, t);
+    assert.equal((await call('POST', '/coleccion/intercambiar', { mia: 'fondo:playa', suya: 'fondo:creador' }, t)).s, 403); // no es mío
+    assert.equal((await call('POST', '/coleccion/intercambiar', { mia: 'fondo:botanica', suya: 'sticker:p-playa/sol' }, t)).s, 422); // otra categoría
+    assert.equal((await call('POST', '/coleccion/intercambiar', { mia: 'fondo:botanica', suya: 'sticker:p-morado-premium/vela-m' }, t)).s, 422);
+    const r = await call('POST', '/coleccion/intercambiar', { mia: 'fondo:botanica', suya: 'fondo:creador' }, t);
+    assert.equal(r.s, 200);
+    assert.ok(r.j.progreso.coleccion.includes('fondo:creador'));
+    assert.ok(!r.j.progreso.coleccion.includes('fondo:botanica'));
+    assert.equal(r.j.progreso.fondoSel, 'predeterminado'); // el que tenía puesto se entregó
+    assert.equal((await call('POST', '/coleccion/intercambiar', { mia: 'fondo:predeterminado', suya: 'fondo:playa' }, t)).s, 422);
 });

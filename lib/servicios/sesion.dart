@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import '../pantallas/tienda/tienda.dart' show esPlus;
+import '../pantallas/tienda/tienda.dart' show esPlus, monedas, poseidos;
 import '../tema/estado.dart';
 import '../widgets/toast.dart';
 import 'api.dart';
@@ -52,6 +52,21 @@ class Usuario {
     cofrePremiumBloqueado: j['cofrePremiumBloqueado'] as bool,
     tipoCofrePremium: j['tipoCofrePremium'] as String?,
   );
+}
+
+/// Lo que pasó al abrir un cofre (lo decide el servidor).
+class ResultadoCofre {
+  const ResultadoCofre({
+    required this.tipo,
+    required this.premio,
+    required this.xp,
+    required this.monedas,
+    required this.subioNivel,
+  });
+  final String tipo; // comun, pcomun, raro...
+  final String? premio; // nombre del coleccionable ganado (o null)
+  final int xp, monedas;
+  final bool subioNivel;
 }
 
 /// Estado de sesión de toda la app.
@@ -202,6 +217,124 @@ class Sesion {
       (a) => a.archivo == u.avatar,
       orElse: () => kAvatares.last,
     );
+    // Coleccionables, marco, fondo y monedas vienen de la cuenta.
+    try {
+      final p = await Api.get('/me/progreso');
+      _aplicarRespuesta(p);
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------- progreso en el servidor
+  /// Refresca el usuario (XP, nivel, tipo de cofre) y el progreso con lo que
+  /// devolvió el servidor.
+  static void _aplicarRespuesta(Map<String, dynamic> j) {
+    if (j['usuario'] is Map<String, dynamic>) {
+      final u = Usuario.fromJson(j['usuario'] as Map<String, dynamic>);
+      usuario.value = u;
+      esPlus.value = u.premium;
+    }
+    if (j['progreso'] is Map<String, dynamic>) {
+      final p = j['progreso'] as Map<String, dynamic>;
+      final claves = [for (final k in (p['coleccion'] as List)) '$k'];
+      desbloqueados.value = {
+        for (final k in claves)
+          if (!k.startsWith('articulo:')) k,
+      };
+      poseidos.value = {
+        for (final k in claves)
+          if (k.startsWith('articulo:')) k.substring(9),
+      };
+      marcoSel.value = kMarcos.firstWhere(
+        (m) => m.id == p['marcoSel'],
+        orElse: () => kMarcos.first,
+      );
+      fondoSel.value = kFondos.firstWhere(
+        (f) => f.id == p['fondoSel'],
+        orElse: () => kFondos.first,
+      );
+      monedas.value = (p['monedas'] as num).toInt();
+    }
+  }
+
+  /// SViajito llegó al destino: el servidor sortea el cofre (una vez al año).
+  /// Devuelve el tipo de cofre. Lanza [ApiError] si ya lo reclamó este año.
+  static Future<String> llegadaSViajito() async {
+    final j = await Api.post('/cofres/sviajito/llegada', {}, auth: true);
+    return j['tipoCofre'] as String;
+  }
+
+  /// Abre un cofre ('mapa' o 'sviajito'). Premio, XP y monedas los decide el
+  /// servidor. Lanza [ApiError] si no se pudo (sin internet, límite diario...).
+  static Future<ResultadoCofre> abrirCofre(String origen) async {
+    final antes = usuario.value?.nivel ?? 0;
+    final j = await Api.post('/cofres/abrir', {'origen': origen}, auth: true);
+    _aplicarRespuesta(j);
+    final premio = j['premio'];
+    return ResultadoCofre(
+      tipo: j['tipoCofre'] as String,
+      premio: premio is Map ? premio['nombre'] as String : null,
+      xp: (j['xpGanada'] as num).toInt(),
+      monedas: (j['monedasGanadas'] as num).toInt(),
+      subioNivel: (usuario.value?.nivel ?? 0) > antes,
+    );
+  }
+
+  /// Compra un artículo de la tienda (el servidor cobra y entrega).
+  /// Lanza [ApiError]: 402 sin monedas, 403 solo Plus, 409 ya lo tiene.
+  static Future<void> comprar(String articuloId) async {
+    final j = await Api.post('/tienda/comprar', {
+      'articulo': articuloId,
+    }, auth: true);
+    _aplicarRespuesta(j);
+  }
+
+  /// Intercambia un coleccionable por otro. Lanza [ApiError] si no es válido.
+  static Future<void> intercambiar(String mia, String suya) async {
+    final j = await Api.post('/coleccion/intercambiar', {
+      'mia': mia,
+      'suya': suya,
+    }, auth: true);
+    _aplicarRespuesta(j);
+  }
+
+  /// Elige el marco del perfil. Registrado: se guarda en la cuenta; si falla
+  /// vuelve al anterior y devuelve false.
+  static Future<bool> elegirMarco(MarcoInfo m) async {
+    final antes = marcoSel.value;
+    marcoSel.value = m;
+    if (esInvitado) return true;
+    try {
+      await Api.patch('/me/personalizacion', {'marco': m.id});
+      return true;
+    } catch (_) {
+      marcoSel.value = antes;
+      return false;
+    }
+  }
+
+  /// Elige el fondo del perfil (igual que [elegirMarco]).
+  static Future<bool> elegirFondo(FondoInfo f) async {
+    final antes = fondoSel.value;
+    fondoSel.value = f;
+    if (esInvitado) return true;
+    try {
+      await Api.patch('/me/personalizacion', {'fondo': f.id});
+      return true;
+    } catch (_) {
+      fondoSel.value = antes;
+      return false;
+    }
+  }
+
+  /// SOLO PRUEBAS: suma monedas (el servidor lo permite solo en desarrollo).
+  static Future<void> recargarPrueba([int cantidad = 100]) async {
+    if (esInvitado) return;
+    try {
+      final j = await Api.post('/dev/monedas', {
+        'cantidad': cantidad,
+      }, auth: true);
+      _aplicarRespuesta(j);
+    } catch (_) {}
   }
 
   static Future<void> _limpiar() async {
@@ -211,6 +344,10 @@ class Sesion {
     esPlus.value = false;
     avatarSel.value = kAvatares.last; // vuelve al avatar de invitado
     Coleccion.reiniciar(); // los coleccionables desbloqueados son de la cuenta
+    poseidos.value = <String>{};
+    marcoSel.value = kMarcos.first;
+    fondoSel.value = kFondos.first;
+    monedas.value = 0;
     try {
       await _almacen.delete(key: _kRefresh);
     } catch (_) {}

@@ -5,6 +5,7 @@ import '../../servicios/mapa_servicios.dart';
 import '../../servicios/sesion.dart';
 import '../../tema/app_theme.dart';
 import '../../widgets/app_widgets.dart';
+import '../../widgets/sviajito_widgets.dart';
 import '../../widgets/toast.dart';
 
 /// Lugares guardados (en memoria; luego irán a la cuenta en el servidor).
@@ -607,19 +608,7 @@ class _BurbujaSViajito extends StatelessWidget {
     ),
     child: Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: const BoxDecoration(
-            color: C.blue,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.smart_toy_rounded,
-            size: 20,
-            color: Colors.white,
-          ),
-        ),
+        const CaraSViajito(size: 44),
         const SizedBox(width: 10),
         Expanded(child: Text(texto, style: body(13))),
       ],

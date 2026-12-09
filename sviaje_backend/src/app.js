@@ -8,14 +8,16 @@ const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const V = require('./validadores');
 const { tipoCofre } = require('./cofres');
+const { ITEMS, INICIALES, ARTICULOS } = require('./catalogo');
+const P = require('./progreso');
 
 const ACCESS_MIN = 15;
 const REFRESH_DIAS = 30;
 const MAX_INTENTOS = 5;
 const BLOQUEO_MIN = 15;
 const BCRYPT_COSTO = 12;
-/** XP necesaria para subir del nivel n al siguiente (nivel 20 -> 500). */
-const xpSiguiente = (n) => 100 + n * 20;
+const xpSiguiente = P.xpSiguiente;
+const MAX_APERTURAS_DIA = 40;
 // Hash falso para igualar el tiempo de respuesta cuando el correo no existe.
 const HASH_FALSO = bcrypt.hashSync('no-existe', 4);
 
@@ -28,7 +30,7 @@ class ApiError extends Error {
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const asyncH = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-function createApp({ pool, jwtSecret, googleClientId, dev = false, verificarGoogle, limites = true, bcryptCosto = BCRYPT_COSTO }) {
+function createApp({ pool, jwtSecret, googleClientId, dev = false, verificarGoogle, limites = true, bcryptCosto = BCRYPT_COSTO, azar = Math.random }) {
     if (!jwtSecret || jwtSecret.length < 16) throw new Error('JWT_SECRET debe tener al menos 16 caracteres');
     const app = express();
     app.disable('x-powered-by');
@@ -228,11 +230,186 @@ function createApp({ pool, jwtSecret, googleClientId, dev = false, verificarGoog
         res.json({ usuario: publico(u) });
     }));
 
+
+    // ------------------------------------------------------ progreso y colección
+    const premiumDe = (u) => publico(u).plan === 'premium';
+
+    /** Ejecuta [fn] dentro de una transacción (todo o nada). */
+    const tx = async (fn) => {
+        const c = await pool.connect();
+        try {
+            await c.query('BEGIN');
+            const r = await fn(c);
+            await c.query('COMMIT');
+            return r;
+        } catch (e) {
+            try { await c.query('ROLLBACK'); } catch { /* ya cerrada */ }
+            throw e;
+        } finally {
+            c.release();
+        }
+    };
+
+    const clavesDe = async (db, id) =>
+        (await db.query('SELECT clave FROM coleccion WHERE usuario_id=$1', [id])).rows.map((r) => r.clave);
+
+    const progresoDe = async (db, u) => ({
+        coleccion: await clavesDe(db, u.id),
+        marcoSel: u.marco_sel,
+        fondoSel: u.fondo_sel,
+        monedas: u.monedas,
+    });
+
+    /** Lo que la persona tiene = lo guardado + lo que viene abierto desde el inicio. */
+    const tieneDe = async (db, id) => new Set([...INICIALES, ...(await clavesDe(db, id))]);
+
+    app.get('/me/progreso', auth, asyncH(async (req, res) => {
+        res.json({ usuario: publico(req.usuario), progreso: await progresoDe(pool, req.usuario) });
+    }));
+
+    // Elegir marco y fondo del perfil (solo los que ya tiene).
+    app.patch('/me/personalizacion', auth, asyncH(async (req, res) => {
+        const { marco, fondo } = req.body || {};
+        const tiene = await tieneDe(pool, req.usuario.id);
+        let m = req.usuario.marco_sel;
+        let f = req.usuario.fondo_sel;
+        if (marco !== undefined) {
+            if (typeof marco !== 'string' || !tiene.has(`marco:${marco}`)) throw new ApiError(403, 'bloqueado', 'Ese marco aún no es tuyo');
+            m = marco;
+        }
+        if (fondo !== undefined) {
+            if (typeof fondo !== 'string' || !tiene.has(`fondo:${fondo}`)) throw new ApiError(403, 'bloqueado', 'Ese fondo aún no es tuyo');
+            f = fondo;
+        }
+        const u = (await pool.query('UPDATE usuarios SET marco_sel=$1, fondo_sel=$2, actualizado_en=now() WHERE id=$3 RETURNING *', [m, f, req.usuario.id])).rows[0];
+        res.json({ usuario: publico(u), progreso: await progresoDe(pool, u) });
+    }));
+
+    // SViajito llegó al destino: el servidor sortea el cofre (una vez al año).
+    app.post('/cofres/sviajito/llegada', auth, asyncH(async (req, res) => {
+        const u = req.usuario;
+        const anio = new Date().getFullYear();
+        const row = (await pool.query('SELECT * FROM eventos_sviajito WHERE usuario_id=$1 AND anio=$2', [u.id, anio])).rows[0];
+        const premium = premiumDe(u);
+        const c = tipoCofre(u.nivel, premium);
+        const sorteo = () => P.cofreSViajito(premium ? c.tipo : null, azar);
+        if (row && row.reclamado && !dev) {
+            throw new ApiError(409, 'evento_reclamado', 'Ya acompañaste a SViajito este año. ¡Vuelve el próximo!');
+        }
+        if (!row) {
+            const tipo = sorteo();
+            await pool.query('INSERT INTO eventos_sviajito (usuario_id, anio, tipo) VALUES ($1,$2,$3)', [u.id, anio, tipo]);
+            return res.json({ tipoCofre: tipo });
+        }
+        if (row.reclamado) { // solo en desarrollo: permite repetir el evento
+            const tipo = sorteo();
+            await pool.query('UPDATE eventos_sviajito SET tipo=$1, reclamado=false WHERE usuario_id=$2 AND anio=$3', [tipo, u.id, anio]);
+            return res.json({ tipoCofre: tipo });
+        }
+        res.json({ tipoCofre: row.tipo });
+    }));
+
+    // Abrir un cofre: el servidor decide el premio, la XP y las monedas.
+    app.post('/cofres/abrir', auth, asyncH(async (req, res) => {
+        const origen = req.body?.origen;
+        if (origen !== 'mapa' && origen !== 'sviajito') throw new ApiError(422, 'validacion', 'Origen de cofre no válido');
+        const u0 = req.usuario;
+        const hoy = (await pool.query('SELECT count(*)::int AS n FROM aperturas WHERE usuario_id=$1 AND creado_en > $2', [u0.id, new Date(Date.now() - 864e5)])).rows[0].n;
+        if (hoy >= MAX_APERTURAS_DIA) throw new ApiError(429, 'limite_diario', 'Ya abriste muchos cofres hoy. Sigue explorando mañana.');
+
+        const out = await tx(async (db) => {
+            const premium = premiumDe(u0);
+            let tipo;
+            if (origen === 'sviajito') {
+                const anio = new Date().getFullYear();
+                const ev = (await db.query('UPDATE eventos_sviajito SET reclamado=true WHERE usuario_id=$1 AND anio=$2 AND reclamado=false RETURNING tipo', [u0.id, anio])).rows[0];
+                if (!ev) throw new ApiError(409, 'sin_evento', 'No hay un cofre de SViajito por reclamar.');
+                tipo = ev.tipo;
+            } else {
+                tipo = tipoCofre(u0.nivel, premium).tipo;
+            }
+            const tiene = await tieneDe(db, u0.id);
+            const premio = P.elegirPremio(tipo, premium, tiene, azar);
+            if (premio) {
+                await db.query('INSERT INTO coleccion (usuario_id, clave, origen) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [u0.id, premio.clave, 'cofre']);
+            }
+            const xpGanada = (P.XP_COFRE[tipo] || 10) + (origen === 'sviajito' ? P.XP_SVIAJITO_EXTRA : 0);
+            const monedasGanadas = P.MONEDAS_COFRE[tipo] || 5;
+            const n = P.sumarXp(u0.nivel, u0.xp, xpGanada);
+            const u = (await db.query(
+                'UPDATE usuarios SET nivel=$1, xp=$2, monedas=monedas+$3, actualizado_en=now() WHERE id=$4 RETURNING *',
+                [n.nivel, n.xp, monedasGanadas, u0.id],
+            )).rows[0];
+            await db.query('INSERT INTO aperturas (id, usuario_id, origen, tipo, premio, xp, monedas) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+                [crypto.randomUUID(), u0.id, origen, tipo, premio?.clave ?? null, xpGanada, monedasGanadas]);
+            return { tipo, premio, xpGanada, monedasGanadas, subioNivel: n.subio, u, progreso: await progresoDe(db, u) };
+        });
+        res.json({
+            tipoCofre: out.tipo,
+            premio: out.premio,
+            xpGanada: out.xpGanada,
+            monedasGanadas: out.monedasGanadas,
+            subioNivel: out.subioNivel,
+            usuario: publico(out.u),
+            progreso: out.progreso,
+        });
+    }));
+
+    // Tienda: el servidor cobra y entrega (precio y plan salen del catálogo, no de la app).
+    app.post('/tienda/comprar', auth, asyncH(async (req, res) => {
+        const id = req.body?.articulo;
+        const a = typeof id === 'string' && Object.hasOwn(ARTICULOS, id) ? ARTICULOS[id] : null;
+        if (!a) throw new ApiError(404, 'no_encontrado', 'Ese artículo no existe');
+        if (a.soloPlus && !premiumDe(req.usuario)) throw new ApiError(403, 'requiere_premium', 'Este artículo es para miembros Plus');
+        const out = await tx(async (db) => {
+            const saldo = (await db.query('SELECT monedas FROM usuarios WHERE id=$1', [req.usuario.id])).rows[0].monedas;
+            if (saldo < a.precio) throw new ApiError(402, 'monedas_insuficientes', `Te faltan ${a.precio - saldo} monedas`);
+            const nuevo = await db.query('INSERT INTO coleccion (usuario_id, clave, origen) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [req.usuario.id, `articulo:${id}`, 'compra']);
+            if (!nuevo.rowCount) throw new ApiError(409, 'ya_lo_tienes', 'Ya tienes este artículo');
+            for (const k of a.claves) {
+                await db.query('INSERT INTO coleccion (usuario_id, clave, origen) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [req.usuario.id, k, 'compra']);
+            }
+            const r = await db.query('UPDATE usuarios SET monedas=monedas-$1::int, actualizado_en=now() WHERE id=$2 AND monedas>=$1::int RETURNING *', [a.precio, req.usuario.id]);
+            if (!r.rows[0]) throw new ApiError(402, 'monedas_insuficientes', 'No te alcanzan las monedas'); // carrera: la transacción se revierte
+            return { u: r.rows[0], progreso: await progresoDe(db, r.rows[0]) };
+        });
+        res.json({ usuario: publico(out.u), progreso: out.progreso });
+    }));
+
+    // Intercambio de coleccionables (arte = fondos, stickers). Das uno y recibes otro.
+    app.post('/coleccion/intercambiar', auth, asyncH(async (req, res) => {
+        const { mia, suya } = req.body || {};
+        const a = ITEMS.get(mia);
+        const b = ITEMS.get(suya);
+        if (!a || !b || a.inicial || b.inicial || a.categoria !== b.categoria || !['fondo', 'sticker'].includes(a.categoria) || mia === suya) {
+            throw new ApiError(422, 'validacion', 'Ese intercambio no es válido');
+        }
+        if (b.soloPlus && !premiumDe(req.usuario)) throw new ApiError(403, 'requiere_premium', 'Ese coleccionable es para miembros Plus');
+        const out = await tx(async (db) => {
+            const tiene = await tieneDe(db, req.usuario.id);
+            if (!tiene.has(mia)) throw new ApiError(403, 'bloqueado', 'No tienes lo que quieres ofrecer');
+            if (tiene.has(suya)) throw new ApiError(409, 'ya_lo_tienes', 'Ya tienes ese coleccionable');
+            await db.query('DELETE FROM coleccion WHERE usuario_id=$1 AND clave=$2', [req.usuario.id, mia]);
+            await db.query('INSERT INTO coleccion (usuario_id, clave, origen) VALUES ($1,$2,$3)', [req.usuario.id, suya, 'intercambio']);
+            let u = req.usuario;
+            if (mia === `fondo:${u.fondo_sel}`) {
+                u = (await db.query("UPDATE usuarios SET fondo_sel='predeterminado' WHERE id=$1 RETURNING *", [u.id])).rows[0];
+            }
+            return { u, progreso: await progresoDe(db, u) };
+        });
+        res.json({ usuario: publico(out.u), progreso: out.progreso });
+    }));
+
     // Ejemplo de ruta que ya queda protegida por plan (se usará para cofres especiales, etc.)
     app.get('/premium/ping', auth, soloPremium, (_q, res) => res.json({ ok: true }));
 
     // SOLO DESARROLLO: cambiar plan/nivel para probar cofres. No existe en producción.
     if (dev) {
+        app.post('/dev/monedas', auth, asyncH(async (req, res) => {
+            const n = Number.isInteger(req.body?.cantidad) ? Math.max(0, Math.min(10000, req.body.cantidad)) : 100;
+            const u = (await pool.query('UPDATE usuarios SET monedas=monedas+$1 WHERE id=$2 RETURNING *', [n, req.usuario.id])).rows[0];
+            res.json({ usuario: publico(u), progreso: await progresoDe(pool, u) });
+        }));
         app.post('/dev/plan', auth, asyncH(async (req, res) => {
             const plan = req.body?.plan === 'premium' ? 'premium' : 'registrado';
             const nivel = Number.isInteger(req.body?.nivel) ? Math.max(0, Math.min(200, req.body.nivel)) : req.usuario.nivel;

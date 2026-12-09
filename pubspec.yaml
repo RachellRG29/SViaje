@@ -19,6 +19,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   google_sign_in: ^7.0.0
   geolocator: ^14.0.0
+  video_player: ^2.9.2
 
 dev_dependencies:
   flutter_test:
@@ -47,6 +48,7 @@ flutter:
     - assets/images/avatares/
     - assets/images/cofres/
     - assets/images/tarjetas/
+    - assets/images/sviajito/
 
     - assets/images/stickers/
     - assets/images/stickers/p-botanica/
