@@ -13,6 +13,12 @@ import 'package:latlong2/latlong.dart' show LatLng, Distance, LengthUnit;
 //  dos funciones `buscar` y `calcular` de este archivo.
 // ============================================================================
 
+/// Llave de Google Places (opcional). Con ella, al pulsar "buscar" en el
+/// teclado también se consulta Google, que conoce negocios e instituciones que
+/// OpenStreetMap no tiene.
+///   flutter run --dart-define=GOOGLE_PLACES_KEY=tu_llave
+const String kGooglePlacesKey = String.fromEnvironment('GOOGLE_PLACES_KEY');
+
 const _distancia = Distance();
 
 double metrosEntre(LatLng a, LatLng b) => _distancia.as(LengthUnit.Meter, a, b);
@@ -43,12 +49,16 @@ class Lugar {
     this.horario,
     this.telefono,
     this.web,
+    this.rating,
+    this.resenas,
   });
 
   final String id, nombre, direccion, tipo;
   final IconData icono;
   final LatLng punto;
   final String? ciudad, horario, telefono, web;
+  final double? rating; // 0-5 (solo si viene de Google)
+  final int? resenas;
 
   factory Lugar.fromNominatim(Map<String, dynamic> j) {
     final a = (j['address'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -159,6 +169,15 @@ const _tipos = {
   'lake': 'Lago',
   'ruins': 'Ruinas',
   'archaeological_site': 'Sitio arqueológico',
+  'tourist_attraction': 'Atracción turística',
+  'government_office': 'Oficina de gobierno',
+  'local_government_office': 'Oficina de gobierno',
+  'lodging': 'Alojamiento',
+  'bakery': 'Panadería',
+  'coffee_shop': 'Cafetería',
+  'art_gallery': 'Galería de arte',
+  'shopping_mall': 'Centro comercial',
+  'store': 'Tienda',
   'city': 'Ciudad',
   'town': 'Pueblo',
   'village': 'Poblado',
@@ -204,6 +223,8 @@ IconData _icono(String type, String cat) {
     case 'fast_food':
       return Icons.restaurant_rounded;
     case 'cafe':
+    case 'coffee_shop':
+    case 'bakery':
       return Icons.local_cafe_rounded;
     case 'bar':
     case 'pub':
@@ -227,10 +248,16 @@ IconData _icono(String type, String cat) {
     case 'hotel':
     case 'hostel':
     case 'guest_house':
+    case 'lodging':
       return Icons.hotel_rounded;
     case 'waterfall':
     case 'lake':
       return Icons.water_rounded;
+    case 'tourist_attraction':
+      return Icons.attractions_rounded;
+    case 'government_office':
+    case 'local_government_office':
+      return Icons.account_balance_rounded;
   }
   if (cat == 'tourism') return Icons.attractions_rounded;
   return Icons.place_rounded;
@@ -274,30 +301,153 @@ class Buscador {
   };
 
   /// Busca lugares en El Salvador.
-  ///  · [autocompletar] = true (texto que escribe la persona): usa Photon, que
-  ///    entiende palabras a medias y errores de ortografía; si falla o no da
-  ///    nada, prueba con Nominatim.
-  ///  · false (botones de categoría): usa Nominatim directamente.
+  ///  · [autocompletar] = true (texto que escribe la persona): consulta Photon
+  ///    y Nominatim a la vez y junta los resultados. false (botones de
+  ///    categoría): solo Nominatim.
+  ///  · [incluirGoogle] = true (la persona pulsó "buscar"): además consulta
+  ///    Google Places si hay llave. No se usa al teclear para no gastar cuota.
   static Future<List<Lugar>> buscar(
     String consulta, {
     LatLng? cerca,
     int limite = 8,
     bool autocompletar = true,
+    bool incluirGoogle = false,
   }) async {
-    List<Lugar> lista = [];
-    if (autocompletar) {
-      try {
-        lista = await _photon(consulta, cerca, limite);
-      } catch (_) {}
+    if (!autocompletar) {
+      final l = await _nominatim(consulta, cerca, limite);
+      _ordenar(l, cerca);
+      return l;
     }
-    if (lista.isEmpty) lista = await _nominatim(consulta, cerca, limite);
-    if (cerca != null) {
-      lista.sort(
-        (a, b) =>
-            metrosEntre(cerca, a.punto).compareTo(metrosEntre(cerca, b.punto)),
+    var fallos = 0;
+    Future<List<Lugar>> seguro(Future<List<Lugar>> f) async {
+      try {
+        return await f;
+      } catch (_) {
+        fallos++;
+        return <Lugar>[];
+      }
+    }
+
+    final usaGoogle = incluirGoogle && kGooglePlacesKey.isNotEmpty;
+    final res = await Future.wait([
+      seguro(
+        usaGoogle ? _google(consulta, cerca, limite) : Future.value(<Lugar>[]),
+      ),
+      seguro(_photon(consulta, cerca, limite)),
+      seguro(_nominatim(consulta, cerca, limite)),
+    ]);
+    final intentos = usaGoogle ? 3 : 2;
+    if (fallos >= intentos && res.every((l) => l.isEmpty)) {
+      throw Exception('busqueda sin conexión');
+    }
+
+    // Google va primero (en su orden); el resto, sin repetidos y por cercanía.
+    final out = <Lugar>[...res[0]];
+    final otros = [...res[1], ...res[2]];
+    _ordenar(otros, cerca);
+    for (final l in otros) {
+      if (!out.any((o) => _mismo(o, l))) out.add(l);
+    }
+    return out.take(limite + 2).toList();
+  }
+
+  static void _ordenar(List<Lugar> l, LatLng? cerca) {
+    if (cerca == null) return;
+    l.sort(
+      (a, b) =>
+          metrosEntre(cerca, a.punto).compareTo(metrosEntre(cerca, b.punto)),
+    );
+  }
+
+  /// Mismo lugar: nombre parecido y a menos de 150 m.
+  static bool _mismo(Lugar a, Lugar b) {
+    String n(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9ñáéíóú]'), '');
+    final x = n(a.nombre), y = n(b.nombre);
+    final parecido = x == y || x.contains(y) || y.contains(x);
+    return parecido && metrosEntre(a.punto, b.punto) < 150;
+  }
+
+  static Future<List<Lugar>> _google(
+    String q,
+    LatLng? cerca,
+    int limite,
+  ) async {
+    final cuerpo = <String, dynamic>{
+      'textQuery': q,
+      'regionCode': 'SV',
+      'languageCode': 'es',
+      'maxResultCount': limite,
+      if (cerca != null)
+        'locationBias': {
+          'circle': {
+            'center': {
+              'latitude': cerca.latitude,
+              'longitude': cerca.longitude,
+            },
+            'radius': 30000.0,
+          },
+        },
+    };
+    final r = await http
+        .post(
+          Uri.parse('https://places.googleapis.com/v1/places:searchText'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': kGooglePlacesKey,
+            'X-Goog-FieldMask':
+                'places.id,places.displayName,places.formattedAddress,'
+                'places.location,places.primaryType,places.types,'
+                'places.nationalPhoneNumber,places.websiteUri,'
+                'places.regularOpeningHours.weekdayDescriptions,'
+                'places.rating,places.userRatingCount',
+          },
+          body: jsonEncode(cuerpo),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (r.statusCode != 200) throw Exception('google ${r.statusCode}');
+    final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    String? s(Object? v) =>
+        (v is String && v.trim().isNotEmpty) ? v.trim() : null;
+    final out = <Lugar>[];
+    for (final p in (j['places'] as List? ?? [])) {
+      final m = (p as Map).cast<String, dynamic>();
+      final loc = (m['location'] as Map?)?.cast<String, dynamic>();
+      if (loc == null) continue;
+      final nombre = s((m['displayName'] as Map?)?['text']) ?? 'Lugar';
+      var dir = s(m['formattedAddress']) ?? 'El Salvador';
+      dir = dir.replaceAll(RegExp(r',\s*El Salvador$'), '');
+      final tipo =
+          s(m['primaryType']) ??
+          ((m['types'] as List?)?.isNotEmpty == true
+              ? (m['types'] as List).first as String
+              : '');
+      final horas =
+          ((m['regularOpeningHours'] as Map?)?['weekdayDescriptions'] as List?)
+              ?.join('\n');
+      out.add(
+        Lugar(
+          id: 'g-${m['id']}',
+          nombre: nombre,
+          direccion: dir,
+          ciudad: dir.split(',').length > 1
+              ? dir.split(',')[dir.split(',').length - 2].trim()
+              : null,
+          tipo: _tipoLegible(tipo, null),
+          icono: _icono(tipo, ''),
+          punto: LatLng(
+            (loc['latitude'] as num).toDouble(),
+            (loc['longitude'] as num).toDouble(),
+          ),
+          horario: horas,
+          telefono: s(m['nationalPhoneNumber']),
+          web: s(m['websiteUri']),
+          rating: (m['rating'] as num?)?.toDouble(),
+          resenas: (m['userRatingCount'] as num?)?.toInt(),
+        ),
       );
     }
-    return lista;
+    return out;
   }
 
   static Future<List<Lugar>> _photon(

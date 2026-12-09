@@ -40,6 +40,8 @@ class Articulo {
   final String? etiqueta; // Temporada, Marca aliada, Lugar turístico...
   final bool soloPlus; // exclusivo de miembros Plus
   final String? logro; // si se consigue SOLO ganándolo (cofres, misiones...)
+  final String? desbloquea; // clave de coleccionable que abre ('marco:pupusas')
+  final String? paquete; // id del paquete de stickers que abre
   const Articulo(
     this.id,
     this.nombre,
@@ -52,6 +54,8 @@ class Articulo {
     this.etiqueta,
     this.soloPlus = false,
     this.logro,
+    this.desbloquea,
+    this.paquete,
   });
 }
 
@@ -107,6 +111,7 @@ const _catalogo = <Articulo>[
     120,
     descripcion: 'Un marco bien salvadoreño para tu avatar.',
     imagen: 'marcos/m-pupusas.png',
+    desbloquea: 'marco:pupusas',
   ),
   Articulo(
     'm-futbol',
@@ -115,6 +120,7 @@ const _catalogo = <Articulo>[
     150,
     descripcion: 'Para los que viven la cancha.',
     imagen: 'marcos/m-futbol.png',
+    desbloquea: 'marco:futbol',
   ),
   Articulo(
     'm-hortensias',
@@ -123,15 +129,16 @@ const _catalogo = <Articulo>[
     180,
     descripcion: 'Flores azules alrededor de tu avatar.',
     imagen: 'marcos/m-hortensias.png',
+    desbloquea: 'marco:hortensias',
   ),
   Articulo(
     'm-videojuego',
     'Marco Videojuego',
     TipoArticulo.marco,
-    0,
-    descripcion: 'Se desbloquea al completar la misión del Turista gamer.',
+    200,
+    descripcion: 'Para los que juegan en serio. También sale en cofres raros.',
     imagen: 'marcos/m-videojuego.png',
-    logro: 'Sale de un cofre raro o de misiones de avatar',
+    desbloquea: 'marco:videojuego',
   ),
   Articulo(
     'm-explorador',
@@ -142,6 +149,7 @@ const _catalogo = <Articulo>[
     imagen: 'marcos/m-explorador.png',
     etiqueta: 'Plus',
     soloPlus: true,
+    desbloquea: 'marco:explorador',
   ),
   // ---------------- Fondos
   Articulo(
@@ -151,65 +159,76 @@ const _catalogo = <Articulo>[
     250,
     descripcion: 'Un fondo verde y tranquilo para tu perfil.',
     imagen: 'fondosPerfil/bg-botanica.png',
+    desbloquea: 'fondo:botanica',
   ),
   Articulo(
-    'f-atardecer',
-    'Atardecer en la playa',
+    'f-playa',
+    'Fondo Playa',
     TipoArticulo.fondo,
     300,
-    descripcion: 'El mejor atardecer de El Salvador.',
-    icono: Icons.wb_twilight_rounded,
-    colores: [Color(0xFFFFB27A), Color(0xFF7A5CC0)],
+    descripcion: 'El mejor día de playa en tu perfil.',
+    imagen: 'fondosPerfil/bg-playa.png',
+    desbloquea: 'fondo:playa',
   ),
   Articulo(
-    'f-coatepeque',
-    'Lago de Coatepeque',
+    'f-creador',
+    'Fondo Creador de contenido',
     TipoArticulo.fondo,
     300,
-    descripcion: 'Aguas turquesa de tu perfil.',
-    icono: Icons.water_rounded,
-    colores: [Color(0xFF5AC8D8), Color(0xFF1E56CD)],
-    etiqueta: 'Lugar turístico',
+    descripcion: 'Para quienes cuentan El Salvador a su manera.',
+    imagen: 'fondosPerfil/bg-creador-c.png',
+    desbloquea: 'fondo:creador',
   ),
-  // ---------------- Stickers
+  // ---------------- Paquetes de stickers (se compran completos)
   Articulo(
-    'st-pupusa',
-    'Pupusa feliz',
+    'pk-botanica',
+    'Stickers · Botánica',
     TipoArticulo.sticker,
-    60,
-    descripcion: 'Dibujo divertido salvadoreño para tu avatar.',
-    icono: Icons.emoji_food_beverage_rounded,
-    colores: [Color(0xFFFFE08A), Color(0xFFFFF6D6)],
-  ),
-  Articulo(
-    'st-torogoz',
-    'Torogoz',
-    TipoArticulo.sticker,
-    80,
-    descripcion: 'El ave nacional, siempre contigo.',
-    icono: Icons.flutter_dash_rounded,
-    colores: [Color(0xFF9ED6C8), Color(0xFFE6F6EB)],
+    200,
+    descripcion: 'Hibiscus, izote, loto, maquilishuat y más. 10 stickers.',
+    icono: Icons.local_florist_rounded,
+    colores: [Color(0xFFBFD9C4), Color(0xFFE6F6EB)],
+    etiqueta: 'Paquete',
+    paquete: 'p-botanica',
   ),
   Articulo(
-    'st-surf',
-    'Surf en El Zonte',
+    'pk-playa',
+    'Stickers · Playa',
     TipoArticulo.sticker,
-    90,
-    descripcion: 'Para los que persiguen olas.',
-    icono: Icons.surfing_rounded,
+    300,
+    descripcion: 'Concha, flotador, helado, sol y más. 11 stickers.',
+    icono: Icons.beach_access_rounded,
     colores: [Color(0xFF9CC9F0), Color(0xFFE5F3FF)],
+    etiqueta: 'Paquete',
+    paquete: 'p-playa',
   ),
   Articulo(
-    'st-cofre',
-    'Sticker de cofre',
+    'pk-morado',
+    'Stickers · Morado Premium',
     TipoArticulo.sticker,
     0,
-    descripcion: 'Solo se gana abriendo cofres sorpresa.',
-    icono: Icons.inventory_2_rounded,
-    colores: [Color(0xFFD9B58A), Color(0xFFF6E8D6)],
-    logro: 'Sale de cofres sorpresa',
+    descripcion: 'El paquete exclusivo para miembros Plus. 10 stickers.',
+    icono: Icons.auto_awesome_rounded,
+    colores: [Color(0xFFB79CE8), Color(0xFFEFE6FF)],
+    etiqueta: 'Plus',
+    soloPlus: true,
+    paquete: 'p-morado-premium',
   ),
 ];
+
+/// ¿Ya lo tiene? (comprado aquí o ganado en cofres y retos)
+bool _loTengo(Articulo a, Set<String> comprados) {
+  if (comprados.contains(a.id)) return true;
+  if (a.desbloquea != null && desbloqueados.value.contains(a.desbloquea)) {
+    return true;
+  }
+  if (a.paquete != null) {
+    for (final p in kPaquetes) {
+      if (p.id == a.paquete) return Coleccion.completo(p);
+    }
+  }
+  return false;
+}
 
 const _categorias = ['Todo', 'Marcos', 'Fondos', 'Stickers', 'Avatares'];
 
@@ -224,7 +243,13 @@ class _TiendaScreenState extends State<TiendaScreen> {
   int _cat = 0;
 
   List<Articulo> get _visibles {
-    if (_cat == 0) return _catalogo;
+    // "Todo" sigue el orden de las pestañas: marcos, fondos, stickers, avatares.
+    if (_cat == 0) {
+      return [
+        for (final tipo in TipoArticulo.values)
+          ..._catalogo.where((a) => a.tipo == tipo),
+      ];
+    }
     final t = TipoArticulo.values[_cat - 1];
     return _catalogo.where((a) => a.tipo == t).toList();
   }
@@ -543,7 +568,7 @@ class _TarjetaArticulo extends StatelessWidget {
     return ValueListenableBuilder<Set<String>>(
       valueListenable: poseidos,
       builder: (_, tengo, _) {
-        if (tengo.contains(a.id)) {
+        if (_loTengo(a, tengo)) {
           return Row(
             children: [
               const Icon(Icons.check_circle_rounded, size: 16, color: C.blue),
@@ -704,6 +729,49 @@ class VistaArticulo extends StatelessWidget {
           ],
         );
       case TipoArticulo.sticker:
+        final paq = a.paquete == null
+            ? null
+            : kPaquetes.where((p) => p.id == a.paquete).firstOrNull;
+        if (paq != null) {
+          // Paquete: se ven sus stickers de verdad.
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              fondo,
+              LayoutBuilder(
+                builder: (_, c) {
+                  final lado = (c.maxHeight < c.maxWidth
+                      ? c.maxHeight
+                      : c.maxWidth);
+                  final cuantos = c.maxWidth > 250 ? 6 : 4;
+                  final d = lado * (cuantos == 6 ? 0.42 : 0.40);
+                  return Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final s in paq.stickers.take(cuantos))
+                          SizedBox(
+                            width: d,
+                            height: d,
+                            child: Image.asset(
+                              'assets/images/${s.archivo}',
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.emoji_emotions_rounded,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -766,7 +834,7 @@ class _HojaArticulo extends StatelessWidget {
           const SizedBox(height: 16),
           ValueListenableBuilder<Set<String>>(
             valueListenable: poseidos,
-            builder: (_, tengo, _) => _accion(context, tengo.contains(a.id)),
+            builder: (_, tengo, _) => _accion(context, _loTengo(a, tengo)),
           ),
         ],
       ),
@@ -835,6 +903,8 @@ class _HojaArticulo extends StatelessWidget {
 
   void _dar(BuildContext context, Articulo a) {
     poseidos.value = {...poseidos.value, a.id};
+    if (a.desbloquea != null) Coleccion.desbloquear([a.desbloquea!]);
+    if (a.paquete != null) Coleccion.desbloquearPaquete(a.paquete!);
     _aviso(context, '¡Conseguiste ${a.nombre}!');
     Navigator.of(context).pop();
   }

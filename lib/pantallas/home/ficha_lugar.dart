@@ -157,7 +157,12 @@ class FichaLugar extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 4),
-                    Text('Sin reseñas aún', style: body(11)),
+                    Text(
+                      lugar.rating != null
+                          ? '★ ${lugar.rating!.toStringAsFixed(1)} (${lugar.resenas ?? 0})'
+                          : 'Sin reseñas aún',
+                      style: body(11),
+                    ),
                   ],
                 ),
               ],

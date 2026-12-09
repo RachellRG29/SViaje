@@ -319,6 +319,25 @@ class _PerfilScreenState extends State<PerfilScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: _tarjeta,
+          child: Column(
+            children: [
+              _tituloSeccion('Mis stickers'),
+              const SizedBox(height: 10),
+              ValueListenableBuilder<Set<String>>(
+                valueListenable: desbloqueados,
+                builder: (context, _, _) => Column(
+                  children: [
+                    for (final paq in kPaquetes) _PaqueteTarjeta(paquete: paq),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     ),
   );
@@ -683,7 +702,12 @@ class _Marco extends StatelessWidget {
   final bool elegido;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(
+    valueListenable: desbloqueados,
+    builder: (context, _, _) => _cuerpo(context),
+  );
+
+  Widget _cuerpo(BuildContext context) {
     final m = marco;
     Widget? dentro;
     if (m != null) {
@@ -695,7 +719,7 @@ class _Marco extends StatelessWidget {
             )
           : CustomPaint(painter: _Aro(m.color ?? C.blue, m.punteado));
     }
-    final bloqueado = m != null && !m.desbloqueado;
+    final bloqueado = m != null && !Coleccion.marco(m);
     return GestureDetector(
       // Solo se pueden elegir los desbloqueados (el backend decidirá cuáles)
       onTap: m == null || bloqueado ? null : () => marcoSel.value = m,
@@ -716,8 +740,12 @@ class _Marco extends StatelessWidget {
             ? Stack(
                 alignment: Alignment.center,
                 children: [
-                  Opacity(opacity: 0.35, child: dentro),
-                  const Icon(Icons.lock_outline, size: 20, color: C.dark),
+                  Opacity(opacity: 0.55, child: dentro),
+                  const Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Icon(Icons.lock_outline, size: 16, color: C.dark),
+                  ),
                 ],
               )
             : dentro,
@@ -760,9 +788,14 @@ class _Fondo extends StatelessWidget {
   final bool elegido;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(
+    valueListenable: desbloqueados,
+    builder: (context, _, _) => _cuerpo(context),
+  );
+
+  Widget _cuerpo(BuildContext context) {
     final f = fondo;
-    final bloqueado = f != null && !f.desbloqueado;
+    final bloqueado = f != null && !Coleccion.fondo(f);
     return GestureDetector(
       onTap: f == null || bloqueado ? null : () => fondoSel.value = f,
       child: AnimatedContainer(
@@ -791,8 +824,18 @@ class _Fondo extends StatelessWidget {
                     ),
                     if (bloqueado)
                       const ColoredBox(
-                        color: Color(0x88FFFFFF),
-                        child: Icon(Icons.lock_outline, color: C.dark),
+                        color: Color(0x33FFFFFF),
+                        child: Align(
+                          alignment: Alignment.bottomRight,
+                          child: Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -800,4 +843,290 @@ class _Fondo extends StatelessWidget {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------- stickers
+/// Fila de un paquete: portada, nombre y cuántos stickers ya tiene.
+class _PaqueteTarjeta extends StatelessWidget {
+  const _PaqueteTarjeta({required this.paquete});
+  final PaqueteStickers paquete;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = Coleccion.tiene(paquete);
+    final total = paquete.stickers.length;
+    final completo = n == total;
+    final vacio = n == 0;
+    return GestureDetector(
+      onTap: () => _abrir(context),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: C.mint,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: completo ? C.blue : C.lime),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const ColoredBox(color: Colors.white),
+                        Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Image.asset(
+                            'assets/images/${paquete.portada}',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFFCFE1A2),
+                                    Color(0xFFFFFFFF),
+                                  ],
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.emoji_emotions_rounded,
+                                color: C.blue,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (vacio)
+                          const Positioned(
+                            right: 3,
+                            bottom: 3,
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 16,
+                              color: C.dark,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              paquete.nombre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: title(14),
+                            ),
+                          ),
+                          if (paquete.premium) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: C.blue,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Plus',
+                                style: body(10.5, Colors.white),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('$n de $total stickers', style: body(12)),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: total == 0 ? 0 : n / total,
+                          minHeight: 6,
+                          backgroundColor: Colors.white,
+                          color: C.blue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  completo ? Icons.check_circle_rounded : Icons.chevron_right,
+                  color: C.blue,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Miniaturas: las que ya tienes en color, las que faltan atenuadas
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final s in paquete.stickers)
+                  _Miniatura(sticker: s, tengo: Coleccion.sticker(s)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _abrir(BuildContext context) {
+    final nav = Navigator.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _HojaPaquete(
+        paquete: paquete,
+        onTienda: () {
+          Navigator.of(ctx).pop();
+          SviajeNavbar.irA(nav.context, 2, 3);
+        },
+      ),
+    );
+  }
+}
+
+/// Hoja con todos los stickers del paquete (los que faltan, con candado).
+class _HojaPaquete extends StatelessWidget {
+  const _HojaPaquete({required this.paquete, required this.onTienda});
+  final PaqueteStickers paquete;
+  final VoidCallback onTienda;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = MediaQuery.of(context).padding;
+    final alto = MediaQuery.of(context).size.height * 0.7;
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: desbloqueados,
+      builder: (context, _, _) {
+        final n = Coleccion.tiene(paquete);
+        final total = paquete.stickers.length;
+        return Container(
+          height: alto,
+          padding: EdgeInsets.fromLTRB(18, 10, 18, pad.bottom + 16),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.black26,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(paquete.nombre, style: title(19)),
+              const SizedBox(height: 2),
+              Text('$n de $total stickers', style: body(13)),
+              const SizedBox(height: 14),
+              Expanded(
+                child: GridView.count(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  children: [
+                    for (final s in paquete.stickers)
+                      _StickerCasilla(sticker: s, tengo: Coleccion.sticker(s)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (n < total)
+                pillButton('Conseguir en la tienda', onTienda, w: 250, h: 42)
+              else
+                Text('¡Paquete completo!', style: title(15, C.blue)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _StickerCasilla extends StatelessWidget {
+  const _StickerCasilla({required this.sticker, required this.tengo});
+  final StickerInfo sticker;
+  final bool tengo;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: C.mint,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: tengo ? C.blue : Colors.black12),
+    ),
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(
+          opacity: tengo ? 1 : 0.5,
+          child: Image.asset(
+            'assets/images/${sticker.archivo}',
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Icon(
+              Icons.emoji_emotions_rounded,
+              size: 40,
+              color: C.blue,
+            ),
+          ),
+        ),
+        if (!tengo)
+          const Positioned(
+            right: 0,
+            bottom: 0,
+            child: Icon(Icons.lock_outline, size: 18, color: C.dark),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Miniatura extends StatelessWidget {
+  const _Miniatura({required this.sticker, required this.tengo});
+  final StickerInfo sticker;
+  final bool tengo;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 38,
+    height: 38,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: tengo ? C.blue : Colors.black12),
+    ),
+    child: Opacity(
+      opacity: tengo ? 1 : 0.5,
+      child: Image.asset(
+        'assets/images/${sticker.archivo}',
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) =>
+            const Icon(Icons.emoji_emotions_rounded, size: 20, color: C.blue),
+      ),
+    ),
+  );
 }

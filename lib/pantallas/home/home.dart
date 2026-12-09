@@ -261,6 +261,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// Último paso: el cofre se abre, desaparece del mapa y la tarjeta se cierra.
   Future<void> _reclamar() async {
+    final tipoCofre = _tipoRecompensa ?? Sesion.tipoCofre;
     final c = _cofre;
     if (c != null) _abiertos.add(c.id);
     setState(() {
@@ -274,10 +275,15 @@ class _HomeScreenState extends State<HomeScreen>
       if (mounted) Navigator.pushNamed(context, '/aviso');
       return;
     }
+    // Los cofres también pueden traer un marco, fondo o sticker.
+    final premio = Coleccion.premiar(tipoCofre, premium: Sesion.esPremium);
     Toast.mostrar(
       context,
-      '¡Mapa guardado en tu cuenta!',
+      premio == null
+          ? '¡Mapa guardado en tu cuenta!'
+          : '¡Mapa guardado! Desbloqueaste: $premio',
       tipo: TipoToast.exito,
+      duracion: const Duration(seconds: 4),
     );
     await _revelarSecreto();
   }
@@ -320,14 +326,23 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Future<void> _buscar(String q, {bool desdeChip = false}) async {
+  Future<void> _buscar(
+    String q, {
+    bool desdeChip = false,
+    bool completa = false,
+  }) async {
     if (q.isEmpty) return;
     setState(() {
       _buscando = true;
       _errorBusqueda = null;
     });
     try {
-      final r = await Buscador.buscar(q, cerca: _yo, autocompletar: !desdeChip);
+      final r = await Buscador.buscar(
+        q,
+        cerca: _yo,
+        autocompletar: !desdeChip,
+        incluirGoogle: completa,
+      );
       if (!mounted) return;
       if (!desdeChip && _buscarCtrl.text.trim() != q) {
         return; // ya escribió otra cosa
@@ -873,7 +888,8 @@ class _HomeScreenState extends State<HomeScreen>
             onChanged: _alEscribir,
             onSubmitted: (t) {
               _debounce?.cancel();
-              _buscar(t.trim());
+              // Al pulsar "buscar" se hace la búsqueda completa.
+              _buscar(t.trim(), completa: true);
             },
             decoration: InputDecoration(
               hintText: '¿Qué lugar quieres descubrir?',

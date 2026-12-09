@@ -210,6 +210,7 @@ class Sesion {
     usuario.value = null;
     esPlus.value = false;
     avatarSel.value = kAvatares.last; // vuelve al avatar de invitado
+    Coleccion.reiniciar(); // los coleccionables desbloqueados son de la cuenta
     try {
       await _almacen.delete(key: _kRefresh);
     } catch (_) {}
