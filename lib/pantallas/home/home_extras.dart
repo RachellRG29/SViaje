@@ -392,14 +392,13 @@ class _ChatSViajitoState extends State<_ChatSViajito> {
     children: [
       Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: const BoxDecoration(
-              color: C.blue,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.smart_toy_rounded, color: Colors.white),
+          // SViajito aleteando (WebP animado con fondo transparente).
+          Image.asset(
+            'assets/images/sviajito-volando.webp',
+            width: 72,
+            height: 72,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
           ),
           const SizedBox(width: 12),
           Column(
