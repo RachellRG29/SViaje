@@ -8,11 +8,14 @@ import '../../widgets/app_widgets.dart';
 import '../../widgets/toast.dart';
 import '../../servicios/sesion.dart';
 import '../tienda/tienda.dart' show mostrarPlus, esPlus;
+import 'descuentos.dart';
+
+export 'descuentos.dart' show mostrarDescuentos;
 
 // ============================================================================
 //  PROTOTIPO · Ideas de la pantalla principal
 //   · SViajito (chatbot guía)                  · Evento anual de SViajito (24 h)
-//   · Misión del avatar                        · Descuentos de locales afiliados
+//   · Misión del avatar                        · Descuentos (ver descuentos.dart)
 //   · Intercambio de coleccionables (pasivo)
 //  Todo es de ejemplo (sin backend, GPS ni notificaciones reales).
 // ============================================================================
@@ -624,130 +627,6 @@ void mostrarMisionAvatar(BuildContext context) {
     'Misión de tu avatar',
     'Visita 3 lugares importantes de El Salvador.',
     'Mapa guiado de un sitio imprescindible.',
-  );
-}
-
-// ============================================================== descuentos
-class _Descuento {
-  final String local;
-  final String oferta;
-  final String ganado;
-  final IconData icono;
-  const _Descuento(this.local, this.oferta, this.ganado, this.icono);
-}
-
-const _descuentos = [
-  _Descuento(
-    'Pupusería La Esquina',
-    '15 % en tu cuenta',
-    'Por visitar Joya de Cerén',
-    Icons.restaurant_rounded,
-  ),
-  _Descuento(
-    'Hostal Los Volcanes',
-    '2×1 en tu primera noche',
-    'Por abrir tu primer cofre',
-    Icons.hotel_rounded,
-  ),
-  _Descuento(
-    'Café del Mirador',
-    'Bebida gratis',
-    'Por llegar al nivel 5',
-    Icons.local_cafe_rounded,
-  ),
-];
-
-void mostrarDescuentos(BuildContext context) {
-  _hoja(context, (ctx) {
-    return ListView(
-      children: [
-        Text('Tus descuentos', style: title(20)),
-        const SizedBox(height: 4),
-        Text(
-          'Los dan los locales afiliados a SViaje cuando ganas recompensas.',
-          style: body(13),
-        ),
-        const SizedBox(height: 14),
-        for (final d in _descuentos)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: C.mint,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: const BoxDecoration(
-                    color: C.lime,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(d.icono, color: C.dark),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(d.local, style: title(14)),
-                      Text(d.oferta, style: body(14, C.blue)),
-                      Text(d.ganado, style: body(12)),
-                    ],
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => _canjear(ctx, d),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: C.blue,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Text('Canjear', style: body(13, Colors.white)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  });
-}
-
-void _canjear(BuildContext context, _Descuento d) {
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: Text(d.local, style: title(17), textAlign: TextAlign.center),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.qr_code_2_rounded, size: 150, color: C.dark),
-          const SizedBox(height: 6),
-          Text(d.oferta, style: body(15, C.blue)),
-          const SizedBox(height: 6),
-          Text(
-            'Muestra este código en el local afiliado.',
-            textAlign: TextAlign.center,
-            style: body(13),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text('Cerrar', style: body(15, C.blue)),
-        ),
-      ],
-    ),
   );
 }
 
