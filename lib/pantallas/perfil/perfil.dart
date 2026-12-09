@@ -9,6 +9,8 @@ import '../../tema/app_assets.dart';
 import '../../tema/estado.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/sviaje_navbar.dart';
+import '../../servicios/sesion.dart';
+import '../../widgets/toast.dart';
 import 'elegir_avatar.dart';
 
 /// Pantalla de Perfil con tres pestañas: Perfil, Insignias y Coleccionables.
@@ -157,9 +159,30 @@ class _PerfilScreenState extends State<PerfilScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        _cuenta(),
       ],
     ),
   );
+
+  /// Invitado: invitación a registrarse. Registrado: cerrar sesión.
+  Widget _cuenta() => Sesion.esInvitado
+      ? pillButton(
+          'Registrarme',
+          () => Navigator.of(context).pushNamed('/register'),
+          w: 220,
+          h: 42,
+        )
+      : TextButton(
+          onPressed: () async {
+            await Sesion.cerrarSesion();
+            if (!mounted) return;
+            Toast.mostrar(context, 'Sesión cerrada');
+            Navigator.of(context)
+                .pushNamedAndRemoveUntil('/home', (_) => false);
+          },
+          child: Text('Cerrar sesión', style: body(15, C.blue)),
+        );
 
   Widget _stat(IconData i, Color c, String n, String t) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -389,7 +412,7 @@ class _Cabecera extends StatelessWidget {
               valueListenable: avatarSel,
               builder: (_, a, _) => Column(
                 children: [
-                  Text('Nombre Apellido', style: title(18)),
+                  Text(Sesion.nombreCorto, style: title(18)),
                   const SizedBox(height: 2),
                   Text(a.nombre, style: body(13)),
                 ],

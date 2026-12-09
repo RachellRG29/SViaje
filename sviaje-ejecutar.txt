@@ -1,0 +1,11 @@
+//Backend
+npm run migrar
+npm start
+
+//APP
+flutter pub get
+adb reverse tcp:3000 tcp:3000
+flutter run -d 61101JEA306724 --dart-define=API_URL=http://localhost:3000
+
+//logo
+dart run flutter_launcher_icons

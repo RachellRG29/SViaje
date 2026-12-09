@@ -5,6 +5,8 @@ import 'package:lottie/lottie.dart';
 
 import '../../tema/app_theme.dart';
 import '../../tema/app_assets.dart';
+import '../../servicios/sesion.dart';
+import '../home/home.dart';
 import '../onboarding/onboarding_screen.dart';
 
 /// ---- Ajustes rápidos ----
@@ -87,6 +89,12 @@ class _SplashScreenState extends State<SplashScreen>
       await precacheImage(_bgImage!, context);
     } catch (_) {}
     if (!mounted) return;
+    // Recupera la sesión guardada (si hay internet); nunca tarda más de 4 s.
+    await Sesion.restaurar().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () {},
+    );
+    if (!mounted) return;
 
     if (comp != null) _logoC.duration = comp.duration;
     setState(() {
@@ -124,7 +132,8 @@ class _SplashScreenState extends State<SplashScreen>
       context,
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 600),
-        pageBuilder: (_, _, _) => const OnboardingScreen(),
+        pageBuilder: (_, _, _) =>
+            Sesion.esRegistrado ? const HomeScreen() : const OnboardingScreen(),
         transitionsBuilder: (_, a, _, child) =>
             FadeTransition(opacity: a, child: child),
       ),

@@ -1,4 +1,5 @@
 //actualizar cambios en flutter (por ejemplo la pubspec.yaml)
+flutter pub get
 
 //ejecutar con navegador edge
 flutter run -d edge
@@ -12,6 +13,15 @@ flutter run
 *luego en terminal de vscode
 flutter run 
 
+//ejecutar con tu celular
+flutter devices
+*revisas tu id para modificar el siguiente codigo
+flutter run -d id
+
 //ejecutar celular cindy pixel 10a
 flutter run -d 61101JEA306724
+
+//EJECUTAR SERVIDOR
+cd sviaje_backend  
+npm start
 

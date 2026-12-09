@@ -5,6 +5,7 @@ import '../../tema/app_assets.dart';
 import '../../tema/estado.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/sviaje_navbar.dart';
+import '../../servicios/sesion.dart';
 
 /// ---- Ajustes de ejemplo (luego vendrán del backend) ----
 /// Zoom del fondo de la cueva (1 = tal cual; 1.2 = 20 % más grande).
@@ -90,7 +91,7 @@ class RankingScreen extends StatelessWidget {
             left: 0,
             right: 0,
             top: cardH + 6,
-            bottom: h * _inicioHoja - 30,
+            bottom: h * _inicioHoja + 34,
             child: const _Podio(),
           ),
           // Tarjeta blanca de título
@@ -121,8 +122,10 @@ class RankingScreen extends StatelessWidget {
           DraggableScrollableSheet(
             initialChildSize: _inicioHoja,
             minChildSize: _inicioHoja,
-            maxChildSize: 0.88,
+            // Al subir, la lista se detiene justo debajo de la tarjeta blanca.
+            maxChildSize: ((h - cardH - 4) / h).clamp(_inicioHoja, 0.95),
             snap: true,
+            snapAnimationDuration: const Duration(milliseconds: 220),
             builder: (context, controller) => _Hoja(controller: controller),
           ),
           Positioned(
@@ -150,19 +153,32 @@ class _Podio extends StatelessWidget {
           return Positioned(
             left: w * cx - ancho / 2,
             top: top,
-            bottom: 0,
+            // Los pilares siguen hacia abajo, por detrás de la lista: sin corte.
+            bottom: -120,
             width: ancho,
             child: _Pilar(puesto: i + 1, jugador: _top3[i], ancho: ancho),
           );
         }
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            col(1, 0.245, 80, 74), // 2.º lugar
-            col(2, 0.795, 80, 108), // 3.er lugar
-            col(0, 0.5, 96, 6), // 1.er lugar (al frente y más alto)
-          ],
+        // Podio de tamaño fijo (con espacio arriba para la aureola del 1.º) que
+        // se encoge si la pantalla es baja: nunca queda tapado por la tarjeta
+        // blanca ni por la lista, y siempre está centrado.
+        const altoPodio = 300.0;
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(
+            width: w,
+            height: altoPodio,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                col(1, 0.245, 80, 118), // 2.º lugar
+                col(2, 0.755, 80, 152), // 3.er lugar
+                col(0, 0.5, 96, 48), // 1.er lugar (al frente y más alto)
+              ],
+            ),
+          ),
         );
       },
     );
@@ -291,7 +307,11 @@ class _Hoja extends StatelessWidget {
     final pad = MediaQuery.of(context).padding;
 
     // Mezcla al usuario en su puesto (4 en adelante)
-    final yo = _Jugador('Nombre Apellido', kMisPuntos, avatarSel.value.archivo);
+    final yo = _Jugador(
+      Sesion.nombreCorto,
+      kMisPuntos,
+      avatarSel.value.archivo,
+    );
     final filas = <(int, _Jugador, bool)>[];
     final lista = [..._otros];
     final idx = (kMiPuesto - 4).clamp(0, lista.length);
@@ -301,33 +321,58 @@ class _Hoja extends StatelessWidget {
     }
 
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(
         color: C.dark,
         borderRadius: BorderRadius.vertical(top: Radius.circular(40)),
       ),
-      child: ListView.builder(
-        controller: controller,
-        padding: EdgeInsets.only(bottom: pad.bottom + 100),
-        itemCount: filas.length + 1,
-        itemBuilder: (_, k) {
-          if (k == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
-              child: Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white70,
-                    borderRadius: BorderRadius.circular(2),
+      child: Stack(
+        children: [
+          ListView.builder(
+            // Sin rebote: la hoja y la lista se mueven como una sola cosa.
+            physics: const ClampingScrollPhysics(),
+            controller: controller,
+            padding: EdgeInsets.only(bottom: pad.bottom + 100),
+            itemCount: filas.length + 1,
+            itemBuilder: (_, k) {
+              if (k == 0) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
+                  child: Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white70,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                );
+              }
+              final f = filas[k - 1];
+              return _Fila(puesto: f.$1, jugador: f.$2, yo: f.$3);
+            },
+          ),
+          // Desvanecido abajo: las filas se pierden suave detrás de la barra.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: pad.bottom + 120,
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00211D1E), C.dark],
                   ),
                 ),
               ),
-            );
-          }
-          final f = filas[k - 1];
-          return _Fila(puesto: f.$1, jugador: f.$2, yo: f.$3);
-        },
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -4,6 +4,8 @@ import '../../tema/app_theme.dart';
 import '../../tema/estado.dart';
 import '../../widgets/app_widgets.dart';
 import '../../widgets/sviaje_navbar.dart';
+import '../../widgets/toast.dart';
+import '../../servicios/sesion.dart';
 
 /// "Elige tu personaje": cuadrícula con todos los avatares disponibles.
 class ElegirAvatarScreen extends StatefulWidget {
@@ -14,6 +16,25 @@ class ElegirAvatarScreen extends StatefulWidget {
 
 class _ElegirAvatarScreenState extends State<ElegirAvatarScreen> {
   late AvatarInfo _sel = avatarSel.value;
+  bool _guardando = false;
+
+  /// Invitado: se cambia en memoria. Registrado: también se guarda en su cuenta.
+  Future<void> _confirmar() async {
+    if (_guardando) return;
+    setState(() => _guardando = true);
+    final ok = await Sesion.cambiarAvatar(_sel);
+    if (!mounted) return;
+    setState(() => _guardando = false);
+    if (!ok) {
+      Toast.mostrar(
+        context,
+        'No pudimos guardar tu avatar. Intenta de nuevo.',
+        tipo: TipoToast.error,
+      );
+      return;
+    }
+    Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,11 +127,8 @@ class _ElegirAvatarScreenState extends State<ElegirAvatarScreen> {
               ),
               const SizedBox(height: 12),
               pillButton(
-                'Elegir avatar',
-                () {
-                  avatarSel.value = _sel;
-                  Navigator.of(context).pop();
-                },
+                _guardando ? 'Guardando…' : 'Elegir avatar',
+                _confirmar,
                 w: 250,
                 h: 42,
               ),

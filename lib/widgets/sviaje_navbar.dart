@@ -7,7 +7,12 @@ import '../tema/estado.dart';
 import '../pantallas/home/home.dart';
 import '../pantallas/perfil/perfil.dart';
 import '../pantallas/ranking/ranking.dart';
+import '../pantallas/tienda/tienda.dart';
 import 'app_widgets.dart';
+import 'toast.dart';
+
+/// Separación extra bajo la barra (súbela si te queda muy pegada abajo).
+const double kSubirNavbar = 4;
 
 /// Barra de navegación flotante de SViaje (Mapa, Ranking, Tienda, Perfil).
 /// [selected]: 0 mapa, 1 ranking, 2 tienda, 3 perfil. El elegido se muestra
@@ -20,16 +25,18 @@ class SviajeNavbar extends StatelessWidget {
   /// [actual] es la pestaña desde la que se navega (-1 si no es ninguna).
   static void irA(BuildContext context, int i, int actual) {
     if (i == actual) return;
-    if (i == 0 || i == 1 || i == 3) {
+    if (i >= 0 && i <= 3) {
       final Widget pagina = i == 0
           ? const HomeScreen()
           : i == 1
           ? const RankingScreen()
+          : i == 2
+          ? const TiendaScreen()
           : const PerfilScreen();
       Navigator.of(context).pushAndRemoveUntil(
         PageRouteBuilder(
           settings: RouteSettings(
-            name: i == 0 ? '/home' : (i == 1 ? '/ranking' : '/perfil'),
+            name: ['/home', '/ranking', '/tienda', '/perfil'][i],
           ),
           transitionDuration: const Duration(milliseconds: 280),
           reverseTransitionDuration: const Duration(milliseconds: 280),
@@ -42,14 +49,7 @@ class SviajeNavbar extends StatelessWidget {
         (_) => false,
       );
     } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Próximamente', style: body(14, Colors.white)),
-            duration: const Duration(seconds: 1),
-          ),
-        );
+      Toast.mostrar(context, 'Próximamente');
     }
   }
 
@@ -108,46 +108,54 @@ class SviajeNavbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: C.dark,
-          borderRadius: BorderRadius.circular(40),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _item(context, 0, icono: _icono(A.iconCasa, 24), etiqueta: 'Mapa'),
-            const SizedBox(width: 12),
-            _item(
-              context,
-              1,
-              icono: _icono(A.iconRanking, 24),
-              etiqueta: 'Ranking',
-            ),
-            const SizedBox(width: 12),
-            _item(
-              context,
-              2,
-              icono: _icono(A.iconTienda, 24),
-              etiqueta: 'Tienda',
-            ),
-            const SizedBox(width: 12),
-            _item(
-              context,
-              3,
-              icono: _avatar(selected == 3 ? 30 : 40),
-              etiqueta: 'Perfil',
-            ),
-          ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: kSubirNavbar),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: C.dark,
+            borderRadius: BorderRadius.circular(40),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _item(
+                context,
+                0,
+                icono: _icono(A.iconCasa, 24),
+                etiqueta: 'Mapa',
+              ),
+              const SizedBox(width: 12),
+              _item(
+                context,
+                1,
+                icono: _icono(A.iconRanking, 24),
+                etiqueta: 'Ranking',
+              ),
+              const SizedBox(width: 12),
+              _item(
+                context,
+                2,
+                icono: _icono(A.iconTienda, 24),
+                etiqueta: 'Tienda',
+              ),
+              const SizedBox(width: 12),
+              _item(
+                context,
+                3,
+                icono: _avatar(selected == 3 ? 30 : 40),
+                etiqueta: 'Perfil',
+              ),
+            ],
+          ),
         ),
       ),
     );
