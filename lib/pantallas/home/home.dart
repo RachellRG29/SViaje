@@ -1305,33 +1305,21 @@ class _FilaNivel extends StatelessWidget {
   );
 }
 
-/// SViajito sobre el mapa: carita azul con brillo y su nombre.
+/// SViajito sobre el mapa: aleteando (WebP animado) con su nombre.
 class _MarcadorSViajito extends StatelessWidget {
   const _MarcadorSViajito();
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: C.blue,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [
-            BoxShadow(
-              color: C.lime.withValues(alpha: 0.9),
-              blurRadius: 14,
-              spreadRadius: 2,
-            ),
-          ],
-        ),
-        child: const Icon(
-          Icons.smart_toy_rounded,
-          color: Colors.white,
-          size: 24,
-        ),
+      Image.asset(
+        'assets/images/sviajito-volando.webp',
+        width: 50,
+        height: 50,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) =>
+            const Icon(Icons.smart_toy_rounded, color: C.blue, size: 30),
       ),
       const SizedBox(height: 2),
       Container(
