@@ -31,8 +31,8 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/icons/icon-sviaje.png"
-  adaptive_icon_foreground: "assets/images/icons/icon-sviaje.png"
+  image_path: "assets/images/icons/icon-sviaje2.png"
+  adaptive_icon_foreground: "assets/images/icons/icon-sviaje2.png"
   remove_alpha_ios: true
 
 flutter:
