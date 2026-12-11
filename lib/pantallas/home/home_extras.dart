@@ -257,7 +257,7 @@ void mostrarEventoSViajito(BuildContext context, {VoidCallback? onAceptar}) {
           Icons.inventory_2_rounded,
           'Cofre de SViajito (común, poco común o raro) con mapa secreto',
         ),
-        _recompensa(Icons.bolt_rounded, 'XP extra'),
+        _recompensa(Icons.bolt_rounded, 'Experiencia extra'),
         const SizedBox(height: 18),
         Center(
           child: pillButton(

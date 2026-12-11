@@ -255,7 +255,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 _bullet(
-                  'Suma XP, insignias y títulos por cada lugar que visitas',
+                  'Suma Experiencia, insignias y títulos por cada lugar que visitas',
                 ),
                 const SizedBox(height: 10),
                 _bullet(
